@@ -1,5 +1,227 @@
-<ion-content [fullscreen]="true" class="ion-padding">
-  <main class="user-home">
-    <h1>Esta es la pantalla principal del usuario</h1>
-  </main>
+<ion-header class="ion-no-border">
+  <ion-toolbar color="primary">
+    <ion-title>Mi Perfil</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <!-- Estado de carga -->
+  <div *ngIf="isLoading" class="ion-padding ion-text-center state-box">
+    <ion-spinner name="crescent" color="primary"></ion-spinner>
+    <p>Cargando información de tu cuenta...</p>
+  </div>
+
+  <div *ngIf="!isLoading" class="profile-container">
+    <!-- SECCIÓN DE FOTO DE PERFIL Y AVATAR -->
+    <div class="avatar-hero-card">
+      <div class="avatar-frame-wrapper">
+        <!-- Foto subida por el usuario -->
+        <img
+          *ngIf="avatarUrl"
+          [src]="avatarUrl"
+          alt="Foto de perfil"
+          class="avatar-image"
+        />
+
+        <!-- Avatar dinámico según género si no hay foto subida -->
+        <div *ngIf="!avatarUrl && currentGender === 'Masculino'" class="gender-avatar male-avatar">
+          <svg viewBox="0 0 120 120" class="avatar-svg" aria-label="Avatar masculino">
+            <circle cx="60" cy="60" r="58" fill="#e0f2fe" stroke="#0284c7" stroke-width="2.5"/>
+            <!-- Cabeza y rostro -->
+            <path d="M42 42 C42 27, 78 27, 78 42 C78 54, 70 62, 60 62 C50 62, 42 54, 42 42 Z" fill="#ffd8b3"/>
+            <!-- Cabello masculino moderno -->
+            <path d="M38 38 C38 20, 82 20, 82 38 C76 30, 66 28, 60 30 C54 28, 44 30, 38 38 Z" fill="#1e293b"/>
+            <!-- Ojos y sonrisa sutil -->
+            <circle cx="52" cy="44" r="2.5" fill="#1e293b"/>
+            <circle cx="68" cy="44" r="2.5" fill="#1e293b"/>
+            <path d="M54 53 Q60 58 66 53" stroke="#d97706" stroke-width="2" fill="none" stroke-linecap="round"/>
+            <!-- Ropa elegante teal -->
+            <path d="M26 106 C26 82, 42 76, 60 76 C78 76, 94 82, 94 106 Z" fill="#053939"/>
+            <polygon points="54,76 66,76 60,89" fill="#ffffff"/>
+          </svg>
+        </div>
+
+        <div *ngIf="!avatarUrl && currentGender === 'Femenino'" class="gender-avatar female-avatar">
+          <svg viewBox="0 0 120 120" class="avatar-svg" aria-label="Avatar femenino">
+            <circle cx="60" cy="60" r="58" fill="#fce7f3" stroke="#db2777" stroke-width="2.5"/>
+            <!-- Cabello largo posterior -->
+            <path d="M32 46 C28 72, 38 90, 42 98 C42 98, 36 68, 44 46 Z" fill="#334155"/>
+            <path d="M88 46 C92 72, 82 90, 78 98 C78 98, 84 68, 76 46 Z" fill="#334155"/>
+            <!-- Cabeza y rostro -->
+            <path d="M44 44 C44 28, 76 28, 76 44 C76 54, 68 62, 60 62 C52 62, 44 54, 44 44 Z" fill="#ffd8b3"/>
+            <!-- Cabello superior -->
+            <path d="M38 42 C38 20, 82 20, 82 42 C78 32, 68 28, 60 28 C52 28, 42 32, 38 42 Z" fill="#334155"/>
+            <!-- Ojos y sonrisa -->
+            <circle cx="52" cy="44" r="2.5" fill="#1e293b"/>
+            <circle cx="68" cy="44" r="2.5" fill="#1e293b"/>
+            <path d="M54 53 Q60 58 66 53" stroke="#db2777" stroke-width="2" fill="none" stroke-linecap="round"/>
+            <!-- Ropa verde fresca -->
+            <path d="M28 106 C28 82, 42 76, 60 76 C78 76, 92 82, 92 106 Z" fill="#1cb23a"/>
+          </svg>
+        </div>
+
+        <!-- Botón para cambiar foto (Cámara / Galería) -->
+        <button
+          type="button"
+          class="photo-badge-btn"
+          (click)="choosePhotoSource()"
+          aria-label="Cambiar foto de perfil"
+          title="Cambiar foto"
+        >
+          <ion-icon name="camera"></ion-icon>
+        </button>
+      </div>
+
+      <!-- Nombre y Rol -->
+      <h2 class="user-display-name">{{ profileForm.get('name')?.value || 'Usuario' }}</h2>
+      <p class="user-display-email">{{ profileForm.get('email')?.value }}</p>
+      <span class="role-chip" [class.admin-role]="currentUser?.role_id === 1">
+        <ion-icon [name]="currentUser?.role_id === 1 ? 'shield-checkmark-outline' : 'person-outline'"></ion-icon>
+        {{ currentUser?.role_id === 1 ? 'Administrador' : 'Miembro' }}
+      </span>
+
+      <!-- Botones directos de Cámara o Galería -->
+      <div class="photo-shortcuts">
+        <button type="button" class="shortcut-btn" (click)="capturePhoto(2)">
+          <ion-icon name="camera-outline"></ion-icon> Tomar foto
+        </button>
+        <button type="button" class="shortcut-btn" (click)="openGallery()">
+          <ion-icon name="images-outline"></ion-icon> Galería
+        </button>
+      </div>
+    </div>
+
+    <!-- FORMULARIO DE EDICIÓN DE PERFIL -->
+    <div class="profile-card">
+      <h3 class="card-section-title">
+        <ion-icon name="person-circle-outline"></ion-icon> Datos Personales
+      </h3>
+
+      <form [formGroup]="profileForm" (ngSubmit)="saveChanges()">
+        <!-- Campo: Nombre -->
+        <div class="form-group">
+          <label for="nameInput">Nombre completo</label>
+          <div class="input-wrapper">
+            <ion-icon name="person-outline" class="input-icon"></ion-icon>
+            <input
+              id="nameInput"
+              type="text"
+              formControlName="name"
+              placeholder="Tu nombre completo"
+            />
+          </div>
+          <div class="field-error" *ngIf="profileForm.get('name')?.touched && profileForm.get('name')?.invalid">
+            El nombre es obligatorio (mínimo 2 caracteres).
+          </div>
+        </div>
+
+        <!-- Campo: Correo Electrónico con validación de formato -->
+        <div class="form-group">
+          <label for="emailInput">Correo electrónico</label>
+          <div class="input-wrapper">
+            <ion-icon name="mail-outline" class="input-icon"></ion-icon>
+            <input
+              id="emailInput"
+              type="email"
+              formControlName="email"
+              placeholder="tu.correo@ejemplo.com"
+            />
+          </div>
+          <div class="field-error" *ngIf="profileForm.get('email')?.touched && profileForm.get('email')?.invalid">
+            Ingresa un correo electrónico con formato válido (ej. usuario&#64;dominio.com).
+          </div>
+        </div>
+
+        <!-- Selector de Género: Masculino / Femenino -->
+        <div class="form-group">
+          <label>Género</label>
+          <div class="gender-selector-grid">
+            <button
+              type="button"
+              class="gender-btn"
+              [class.selected]="currentGender === 'Masculino'"
+              (click)="setGender('Masculino')"
+            >
+              <div class="gender-icon-box male-box">
+                <ion-icon name="male-outline"></ion-icon>
+              </div>
+              <span class="gender-label">Masculino</span>
+              <ion-icon
+                name="checkmark-circle"
+                class="check-indicator"
+                *ngIf="currentGender === 'Masculino'"
+              ></ion-icon>
+            </button>
+
+            <button
+              type="button"
+              class="gender-btn"
+              [class.selected]="currentGender === 'Femenino'"
+              (click)="setGender('Femenino')"
+            >
+              <div class="gender-icon-box female-box">
+                <ion-icon name="female-outline"></ion-icon>
+              </div>
+              <span class="gender-label">Femenino</span>
+              <ion-icon
+                name="checkmark-circle"
+                class="check-indicator"
+                *ngIf="currentGender === 'Femenino'"
+              ></ion-icon>
+            </button>
+          </div>
+        </div>
+
+        <!-- Botón Guardar Cambios (Deshabilitado hasta que haya cambios) -->
+        <div class="save-btn-wrapper">
+          <button
+            type="submit"
+            class="save-changes-btn"
+            [disabled]="!hasChanges || profileForm.invalid || isSaving"
+          >
+            <ion-spinner *ngIf="isSaving" name="crescent"></ion-spinner>
+            <span *ngIf="!isSaving">
+              <ion-icon name="checkmark-done-outline"></ion-icon> Guardar cambios
+            </span>
+          </button>
+          <p class="changes-hint" *ngIf="!hasChanges">
+            * Modifica algún campo para habilitar el guardado.
+          </p>
+        </div>
+      </form>
+    </div>
+
+    <!-- SECCIÓN DE ACCIONES DE CUENTA (CONSERVANDO ORÍGENES DE DATOS Y CERRAR SESIÓN) -->
+    <div class="profile-card actions-card">
+      <h3 class="card-section-title">
+        <ion-icon name="settings-outline"></ion-icon> Configuración y Cuenta
+      </h3>
+
+      <div class="actions-list">
+        <!-- Botón Orígenes de Datos (Conservado y Estilizado) -->
+        <button type="button" class="action-row-btn" routerLink="/data-sources">
+          <div class="action-icon-box data-source-icon">
+            <ion-icon name="server-outline"></ion-icon>
+          </div>
+          <div class="action-text-box">
+            <span class="action-title">Orígenes de datos</span>
+            <span class="action-subtitle">Configuración del servidor y base de datos</span>
+          </div>
+          <ion-icon name="chevron-forward-outline" class="action-chevron"></ion-icon>
+        </button>
+
+        <!-- Botón Cerrar Sesión (Conservado y Estilizado) -->
+        <button type="button" class="action-row-btn logout-row-btn" (click)="logout()">
+          <div class="action-icon-box logout-icon">
+            <ion-icon name="log-out-outline"></ion-icon>
+          </div>
+          <div class="action-text-box">
+            <span class="action-title logout-title">Cerrar Sesión</span>
+            <span class="action-subtitle">Finalizar sesión en este dispositivo</span>
+          </div>
+          <ion-icon name="chevron-forward-outline" class="action-chevron"></ion-icon>
+        </button>
+      </div>
+    </div>
+  </div>
 </ion-content>

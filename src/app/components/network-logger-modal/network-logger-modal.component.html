@@ -1,0 +1,54 @@
+<ion-header class="ion-no-border">
+  <ion-toolbar [color]="isErrorView ? 'danger' : 'dark'">
+    <ion-title>{{ title }}</ion-title>
+    <ion-buttons slot="end">
+      <ion-button (click)="close()" color="light" fill="solid" style="--border-radius: 5px;">
+        Cerrar
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding" style="--background: #1e1e1e; color: #fff;">
+  <div *ngIf="logs.length === 0" class="ion-text-center ion-padding">
+    No hay peticiones registradas.
+  </div>
+
+  <ion-card *ngFor="let log of logs" [style.border]="log.isError ? '1px solid #ff4961' : '1px solid #2dd36f'" style="background: #2a2a2a; color: white;">
+    <ion-card-header>
+      <ion-card-subtitle [style.color]="log.isError ? '#ff4961' : '#2dd36f'">
+        {{ log.method }} {{ log.status || 'ERR' }} 
+        <span style="float: right">{{ log.timestamp | date:'HH:mm:ss' }}</span>
+      </ion-card-subtitle>
+      <ion-card-title style="font-size: 14px; word-break: break-all; color: #fff;">
+        {{ log.url }}
+      </ion-card-title>
+    </ion-card-header>
+    <ion-card-content>
+      <p><strong>IP Destino:</strong> {{ log.ipTarget }}</p>
+      
+      <div *ngIf="log.reqPayload" style="margin-top: 10px;">
+        <strong>Payload:</strong>
+        <pre style="background: #111; padding: 10px; border-radius: 5px; overflow-x: auto;">{{ log.reqPayload | json }}</pre>
+      </div>
+
+      <div *ngIf="log.resData" style="margin-top: 10px;">
+        <strong>Response:</strong>
+        <pre style="background: #111; padding: 10px; border-radius: 5px; overflow-x: auto;">{{ log.resData | json }}</pre>
+      </div>
+
+      <div *ngIf="log.error" style="margin-top: 10px; color: #ff4961;">
+        <strong>Error Message:</strong>
+        <pre style="background: #111; padding: 10px; border-radius: 5px; overflow-x: auto;">{{ log.error | json }}</pre>
+      </div>
+    </ion-card-content>
+  </ion-card>
+</ion-content>
+
+<ion-footer>
+  <ion-toolbar color="dark">
+    <ion-button expand="block" color="medium" (click)="close()">
+      Cerrar
+    </ion-button>
+  </ion-toolbar>
+</ion-footer>

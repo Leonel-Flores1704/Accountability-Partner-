@@ -1,7 +1,6 @@
-﻿import { NgModule } from '@angular/core';
+import { NgModule } from '@angular/core';
 import { PreloadAllModules, RouterModule, Routes } from '@angular/router';
-import { authGuard } from './guards/auth.guard';
-
+import { authGuard, noAuthGuard } from './guards/auth.guard';
 const routes: Routes = [
   {
     path: '',
@@ -10,24 +9,27 @@ const routes: Routes = [
   },
   {
     path: 'login',
-    loadChildren: () => import('./login/login.module').then(m => m.LoginPageModule)
+    loadChildren: () => import('./login/login.module').then(m => m.LoginPageModule),
+    canActivate: [noAuthGuard]   //"no auth" = para gente sin sesión
   },
   {
     path: 'tabs',
-    loadChildren: () => import('./tabs/tabs.module').then(m => m.TabsModule)
+    loadChildren: () => import('./tabs/tabs.module').then(m => m.TabsModule),
+    canActivate: [authGuard]
   },
   {
     path: 'dashboard',
     loadChildren: () => import('./dashboard/dashboard.module').then(m => m.DashboardPageModule),
-    canActivate: [authGuard] // <-- agregar esto
+    canActivate: [authGuard] // Requiere sesión para acceder a esta ruta
   },
   {
     path: 'register',
     loadChildren: () => import('./register/register.module').then(m => m.RegisterPageModule)
   },
+
   {
-    path: 'user-home',
-    loadChildren: () => import('./user-home/user-home.module').then(m => m.UserHomePageModule)
+    path: 'data-sources',
+    loadChildren: () => import('./data-sources/data-sources.module').then( m => m.DataSourcesPageModule)
   },
   {
     path: '**',

@@ -13,8 +13,15 @@
         <p>Sign in to access your guided meditations, daily practices, and personal journey</p>
       </div>
 
-      <!-- Sign-in form -->
+      <!-- Este es el formulario que envia los datos a el ts -->
       <form (ngSubmit)="onLogin()">
+        <div class="input-group">
+          <label for="serverHost">IP del servidor</label>
+          <input id="serverHost" type="text" [(ngModel)]="connectionData.ip" name="serverHost" placeholder="Ej: 192.168.1.104">
+          <button type="button" class="test-btn" (click)="testConnection()" [disabled]="testingConnection">
+            {{ testingConnection ? 'Probando...' : 'Probar conexión' }}
+          </button>
+        </div>
         
         <!-- Email input -->
         <div class="input-group">
@@ -26,6 +33,17 @@
         <div class="input-group">
           <label for="passwordInput">Password</label>
           <input id="passwordInput" type="password" [(ngModel)]="credentials.password" name="password" placeholder="••••••••">
+        </div>
+
+        <!-- Mensaje Dinámico -->
+        <div class="network-status" *ngIf="lastLog">
+          <p [style.color]="lastLog.isError ? '#ff4961' : '#2dd36f'">
+            Última conexión: {{ lastLog.status || 'Error' }} - {{ lastLog.url }}
+          </p>
+          <ion-button fill="clear" size="small" (click)="openWireshark()">
+            <ion-icon name="pulse-outline" slot="start"></ion-icon>
+            Ver en Wireshark (Logs)
+          </ion-button>
         </div>
 
         <div class="options">

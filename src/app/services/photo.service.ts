@@ -45,6 +45,16 @@ export class PhotoService {
     });
   }
 
+  public async selectOrTakePhoto(source: CameraSource): Promise<string> {
+    const image = await Camera.getPhoto({
+      quality: 85,
+      allowEditing: false,
+      resultType: CameraResultType.DataUrl,
+      source: source,
+    });
+    return image.dataUrl || image.webPath || '';
+  }
+
   // Save picture to file on device
   private async savePicture(photo: Photo) {
     // Convert photo to base64 format, required by Filesystem API to save

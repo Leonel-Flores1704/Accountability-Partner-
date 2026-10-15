@@ -1,0 +1,131 @@
+<ion-header>
+  <ion-toolbar color="primary">
+    <ion-title>{{ habitToEdit ? 'Editar Hábito' : 'Nuevo Hábito' }}</ion-title>
+    <ion-buttons slot="end">
+      <ion-button (click)="cancel()">Cerrar</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <form [formGroup]="habitForm" (ngSubmit)="save()">
+    
+    <!-- Info Básica -->
+    <ion-list>
+      <ion-list-header>
+        <ion-label>Información Básica</ion-label>
+      </ion-list-header>
+
+      <ion-item>
+        <ion-input label="Título" labelPlacement="stacked" formControlName="title" placeholder="Ej: Beber agua"></ion-input>
+      </ion-item>
+      <div class="error-msg" *ngIf="habitForm.get('title')?.touched && habitForm.get('title')?.invalid">
+        El título es obligatorio.
+      </div>
+
+      <ion-item>
+        <ion-textarea label="Descripción" labelPlacement="stacked" formControlName="description" placeholder="Opcional..."></ion-textarea>
+      </ion-item>
+    </ion-list>
+
+    <!-- Apariencia -->
+    <ion-list>
+      <ion-list-header>
+        <ion-label>Apariencia</ion-label>
+      </ion-list-header>
+
+      <div class="color-picker ion-padding-horizontal">
+        <div 
+          *ngFor="let c of colors" 
+          class="color-circle" 
+          [style.backgroundColor]="c"
+          [class.selected]="habitForm.get('color')?.value === c"
+          (click)="selectColor(c)"
+        ></div>
+      </div>
+
+      <div class="icon-picker ion-padding-horizontal ion-margin-top">
+        <ion-icon 
+          *ngFor="let i of icons" 
+          [name]="i" 
+          class="icon-option"
+          [style.color]="habitForm.get('color')?.value"
+          [class.selected]="habitForm.get('icon')?.value === i"
+          (click)="selectIcon(i)"
+        ></ion-icon>
+      </div>
+    </ion-list>
+
+    <!-- Configuración -->
+    <ion-list>
+      <ion-list-header>
+        <ion-label>Configuración</ion-label>
+      </ion-list-header>
+
+      <ion-item>
+        <ion-select label="Prioridad" labelPlacement="stacked" formControlName="priority">
+          <ion-select-option value="LOW">Baja</ion-select-option>
+          <ion-select-option value="MEDIUM">Media</ion-select-option>
+          <ion-select-option value="HIGH">Alta</ion-select-option>
+          <ion-select-option value="URGENT">Urgente</ion-select-option>
+        </ion-select>
+      </ion-item>
+
+      <ion-item>
+        <ion-select label="Tipo de Hábito" labelPlacement="stacked" formControlName="type">
+          <ion-select-option value="CHECK">Check (Completar)</ion-select-option>
+          <ion-select-option value="TIMER">Con Tiempo (Cronómetro)</ion-select-option>
+        </ion-select>
+      </ion-item>
+
+      <ion-item *ngIf="habitForm.get('type')?.value === 'TIMER'">
+        <ion-input type="number" label="Duración (minutos)" labelPlacement="stacked" formControlName="timer_duration"></ion-input>
+      </ion-item>
+      <div class="error-msg" *ngIf="habitForm.get('type')?.value === 'TIMER' && habitForm.get('timer_duration')?.touched && habitForm.get('timer_duration')?.invalid">
+        Ingresa una duración válida.
+      </div>
+    </ion-list>
+
+    <!-- Frecuencia -->
+    <ion-list>
+      <ion-list-header>
+        <ion-label>Frecuencia</ion-label>
+      </ion-list-header>
+
+      <ion-item>
+        <ion-select label="Frecuencia" labelPlacement="stacked" formControlName="frequency_type">
+          <ion-select-option value="DAILY">Todos los días</ion-select-option>
+          <ion-select-option value="SPECIFIC_DAYS">Días Específicos</ion-select-option>
+          <ion-select-option value="ONCE">Una sola vez</ion-select-option>
+        </ion-select>
+      </ion-item>
+
+      <ion-item *ngIf="habitForm.get('frequency_type')?.value === 'SPECIFIC_DAYS'">
+        <ion-select label="Días" labelPlacement="stacked" multiple="true" formControlName="specific_days">
+          <ion-select-option *ngFor="let day of daysOfWeek" [value]="day.value">{{ day.label }}</ion-select-option>
+        </ion-select>
+      </ion-item>
+
+      <ion-item>
+        <ion-select label="Momento del día" labelPlacement="stacked" formControlName="time_of_day">
+          <ion-select-option value="ANY">Cualquier momento</ion-select-option>
+          <ion-select-option value="MORNING">Mañana</ion-select-option>
+          <ion-select-option value="AFTERNOON">Tarde</ion-select-option>
+          <ion-select-option value="EVENING">Noche</ion-select-option>
+        </ion-select>
+      </ion-item>
+
+      <ion-item>
+        <ion-input type="time" label="Recordatorio (opcional)" labelPlacement="stacked" formControlName="reminder_time"></ion-input>
+      </ion-item>
+    </ion-list>
+
+  </form>
+</ion-content>
+
+<ion-footer class="ion-no-border ion-padding">
+  <ion-button expand="block" shape="round" color="primary" (click)="save()" [disabled]="isSubmitting">
+    <ion-spinner *ngIf="isSubmitting" name="crescent"></ion-spinner>
+    <span *ngIf="!isSubmitting">Guardar Hábito</span>
+  </ion-button>
+</ion-footer>

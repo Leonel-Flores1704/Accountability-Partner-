@@ -1,9 +1,13 @@
 import { CapacitorConfig } from '@capacitor/cli';
+
 const config: CapacitorConfig = {
-  appId: "io.ionic.demo.pg.cap.ng",
-  appName: "Photo Gallery Cap Ng",
-  npmClient: "npm",
+  appId: "com.leonel.appmobile",
+  appName: "AppMobile",
   webDir: "www",
+server: {
+  cleartext: true,
+  androidScheme: 'http'
+}
 };
 
 export default config;

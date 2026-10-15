@@ -64,7 +64,10 @@ ion-header ion-toolbar {
   font-weight: 600;
   text-transform: none;
   font-size: 0.9rem;
+--color: #ffffff; 
 }
+
+
 
 .btn-logout {
   --background: var(--card-bg);
@@ -127,8 +130,20 @@ ion-header ion-toolbar {
     --background: var(--bg);
     --border-radius: 12px;
     --border-color: transparent;
+    --color: var(--text-main);         
+    --placeholder-color: var(--text-muted);
     margin-bottom: 8px;
     --highlight-height: 0;
+  }
+
+  ion-label {
+    color: var(--text-muted) !important;
+  }
+
+  ion-input,
+  ion-select {
+    --color: var(--text-main);         
+    color: var(--text-main);
   }
 }
 

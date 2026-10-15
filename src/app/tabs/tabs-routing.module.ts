@@ -1,34 +1,38 @@
-﻿import { NgModule } from '@angular/core';
+import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
 import { TabsPage } from './tabs.page';
 
 const routes: Routes = [
   {
-    path: 'tabs',
+    path: '',
     component: TabsPage,
     children: [
       {
-        path: 'tab1',
-        loadChildren: () => import('../tab1/tab1.module').then(m => m.Tab1PageModule)
+        path: 'habitos-hoy',
+        loadChildren: () => import('../habitos-hoy/habitos-hoy-module').then(m => m.HabitosHoyModule)
       },
       {
-        path: 'tab2',
-        loadChildren: () => import('../tab2/tab2.module').then(m => m.Tab2PageModule)
+        path: 'crear-habitos',
+        loadChildren: () => import('../crear-habitos/crear-habitos-module').then(m => m.CrearHabitosModule)
       },
       {
-        path: 'tab3',
-        loadChildren: () => import('../tab3/tab3.module').then(m => m.Tab3PageModule)
+        path: 'estadisticas',
+        loadChildren: () => import('../estadisticas/estadisticas-module').then(m => m.EstadisticasModule)
+      },
+      {
+        path: 'user-home',
+        loadChildren: () => import('../user-home/user-home.module').then(m => m.UserHomePageModule)
       },
       {
         path: '',
-        redirectTo: '/tabs/tab1',
+        redirectTo: '/tabs/habitos-hoy',
         pathMatch: 'full'
       }
     ]
   },
   {
     path: '',
-    redirectTo: '/tabs/tab1',
+    redirectTo: '/tabs/habitos-hoy',
     pathMatch: 'full'
   }
 ];

@@ -1,0 +1,170 @@
+<ion-header class="ion-no-border">
+  <ion-toolbar color="primary">
+    <ion-title>Hoy</ion-title>
+    <!-- Indicador de conexión offline -->
+    <ion-buttons slot="end" *ngIf="isOffline">
+      <ion-icon name="cloud-offline-outline" class="offline-icon"></ion-icon>
+    </ion-buttons>
+  </ion-toolbar>
+
+  <ion-toolbar color="primary" class="tabs-toolbar">
+    <ion-segment [value]="currentSegment" (ionChange)="segmentChanged($event)">
+      <ion-segment-button value="pending">
+        <ion-label>Pendientes ({{ pendingHabits.length }})</ion-label>
+      </ion-segment-button>
+      <ion-segment-button value="completed">
+        <ion-label>Completados ({{ completedHabits.length }})</ion-label>
+      </ion-segment-button>
+    </ion-segment>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <ion-refresher slot="fixed" (ionRefresh)="doRefresh($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
+
+  <!-- Estado de carga -->
+  <div *ngIf="isLoading" class="ion-padding ion-text-center state-box">
+    <ion-spinner name="crescent" color="primary"></ion-spinner>
+    <p>Cargando tus hábitos...</p>
+  </div>
+
+  <div *ngIf="!isLoading" class="habits-container">
+    <!-- PESTAÑA: PENDIENTES -->
+    <div *ngIf="currentSegment === 'pending'">
+      <!-- Estado vacío -->
+      <div *ngIf="pendingHabits.length === 0" class="empty-state-card ion-text-center">
+        <div class="empty-icon-circle">
+          <ion-icon name="sparkles-outline"></ion-icon>
+        </div>
+        <h3>¡Todo listo por hoy!</h3>
+        <p>Has completado todos tus hábitos programados para el día de hoy.</p>
+      </div>
+
+      <!-- Lista de tarjetas de hábitos pendientes -->
+      <div class="habit-cards-list" *ngIf="pendingHabits.length > 0">
+        <div
+          *ngFor="let habit of pendingHabits"
+          class="habit-card"
+          [class.urgent-card]="habit.priority === 'URGENT'"
+          (click)="handleHabitCardClick(habit)"
+        >
+          <!-- Icono dentro de un círculo de color suave -->
+          <div class="habit-icon-circle" [style.background]="getIconBgColor(habit.color)">
+            <ion-icon [name]="habit.icon || 'star'" [style.color]="habit.color || '#1cb23a'"></ion-icon>
+          </div>
+
+          <!-- Información del hábito -->
+          <div class="habit-info">
+            <h3 class="habit-title">{{ habit.title }}</h3>
+            
+            <div class="habit-meta-row">
+              <!-- Prioridad -->
+              <span class="badge-priority" [ngClass]="'priority-' + habit.priority">
+                {{ getPriorityLabel(habit.priority) }}
+              </span>
+
+              <!-- Frecuencia -->
+              <span class="meta-chip">
+                <ion-icon name="repeat-outline"></ion-icon>
+                {{ getFrequencyLabel(habit) }}
+              </span>
+
+              <!-- Duración (si es de tipo timer) -->
+              <span class="meta-chip timer-chip" *ngIf="habit.type === 'TIMER'">
+                <ion-icon name="timer-outline"></ion-icon>
+                {{ getDurationMinutes(habit) }} min
+              </span>
+            </div>
+          </div>
+
+          <!-- Botón de acción: Completar (CHECK) o Cronómetro (TIMER) -->
+          <div class="habit-action">
+            <button
+              *ngIf="habit.type === 'CHECK'"
+              type="button"
+              class="action-btn check-btn"
+              (click)="toggleHabit(habit, $event)"
+              aria-label="Marcar completado"
+              title="Marcar como completado"
+            >
+              <ion-icon name="checkmark"></ion-icon>
+            </button>
+
+            <button
+              *ngIf="habit.type === 'TIMER'"
+              type="button"
+              class="action-btn timer-btn"
+              (click)="openTimerModal(habit, $event)"
+              aria-label="Abrir cronómetro"
+              title="Iniciar cronómetro"
+            >
+              <ion-icon name="play"></ion-icon>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PESTAÑA: COMPLETADOS -->
+    <div *ngIf="currentSegment === 'completed'">
+      <!-- Estado vacío -->
+      <div *ngIf="completedHabits.length === 0" class="empty-state-card ion-text-center">
+        <div class="empty-icon-circle neutral">
+          <ion-icon name="checkmark-done-circle-outline"></ion-icon>
+        </div>
+        <h3>Sin hábitos completados</h3>
+        <p>Aún no has completado hábitos el día de hoy. ¡Empieza marcando uno en pendientes!</p>
+      </div>
+
+      <!-- Lista de tarjetas de hábitos completados -->
+      <div class="habit-cards-list" *ngIf="completedHabits.length > 0">
+        <div
+          *ngFor="let habit of completedHabits"
+          class="habit-card completed-card"
+          (click)="handleHabitCardClick(habit)"
+        >
+          <!-- Icono dentro de círculo suave -->
+          <div class="habit-icon-circle completed-circle" [style.background]="getIconBgColor(habit.color)">
+            <ion-icon [name]="habit.icon || 'star'" [style.color]="habit.color || '#1cb23a'"></ion-icon>
+          </div>
+
+          <!-- Información del hábito -->
+          <div class="habit-info">
+            <h3 class="habit-title">{{ habit.title }}</h3>
+            
+            <div class="habit-meta-row">
+              <span class="meta-chip done-chip">
+                <ion-icon name="checkmark-circle"></ion-icon> Hecho
+              </span>
+              <span class="meta-chip" *ngIf="habit.type === 'TIMER'">
+                <ion-icon name="timer-outline"></ion-icon> {{ getDurationMinutes(habit) }} min
+              </span>
+            </div>
+          </div>
+
+          <!-- Botón de acción: Deshacer -->
+          <div class="habit-action">
+            <button
+              type="button"
+              class="action-btn undo-btn"
+              (click)="toggleHabit(habit, $event)"
+              aria-label="Deshacer completado"
+              title="Deshacer"
+            >
+              <ion-icon name="arrow-undo-outline"></ion-icon>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Botón Flotante (+) para agregar hábitos -->
+  <ion-fab vertical="bottom" horizontal="end" slot="fixed">
+    <ion-fab-button (click)="openCreateHabitModal()" aria-label="Crear nuevo hábito">
+      <ion-icon name="add"></ion-icon>
+    </ion-fab-button>
+  </ion-fab>
+</ion-content>

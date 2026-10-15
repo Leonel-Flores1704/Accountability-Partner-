@@ -1,0 +1,111 @@
+ion-content {
+  --background: var(--app-bg);
+}
+
+ion-list {
+  background: var(--app-surface);
+  border-radius: 18px;
+  margin: 14px 16px;
+  padding: 8px 0;
+  box-shadow: var(--app-card-shadow);
+  border: 1px solid var(--app-border);
+
+  ion-list-header {
+    ion-label {
+      font-weight: 700;
+      color: var(--app-primary);
+      font-size: 0.95rem;
+      letter-spacing: -0.2px;
+    }
+  }
+
+  ion-item {
+    --background: transparent;
+    --color: var(--app-text);
+    --border-color: rgba(5, 57, 57, 0.06);
+
+    ion-input, ion-textarea, ion-select {
+      --color: var(--app-text);
+      --placeholder-color: #94a3b8;
+      font-weight: 500;
+    }
+  }
+}
+
+.error-msg {
+  color: var(--ion-color-danger);
+  font-size: 12px;
+  padding-left: 20px;
+  margin-top: 4px;
+  font-weight: 500;
+}
+
+.color-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 6px 16px 14px;
+
+  .color-circle {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    cursor: pointer;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    border: 3px solid transparent;
+
+    &.selected {
+      transform: scale(1.15);
+      border-color: var(--app-primary);
+      box-shadow: 0 4px 12px rgba(5, 57, 57, 0.25);
+    }
+
+    &:active {
+      transform: scale(0.95);
+    }
+  }
+}
+
+.icon-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 8px 16px 16px;
+
+  .icon-option {
+    font-size: 32px;
+    cursor: pointer;
+    opacity: 0.45;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    padding: 6px;
+    border-radius: 12px;
+    background: rgba(5, 57, 57, 0.04);
+
+    &.selected {
+      opacity: 1;
+      transform: scale(1.2);
+      background: rgba(5, 57, 57, 0.1);
+      box-shadow: 0 4px 10px rgba(5, 57, 57, 0.12);
+    }
+
+    &:active {
+      transform: scale(0.95);
+    }
+  }
+}
+
+ion-footer {
+  background: var(--app-bg);
+  box-shadow: 0 -4px 16px rgba(5, 57, 57, 0.04);
+
+  ion-button {
+    --background: var(--app-primary);
+    --background-activated: var(--app-secondary);
+    --background-hover: var(--app-secondary);
+    --color: #ffffff;
+    font-weight: 700;
+    height: 50px;
+    font-size: 1rem;
+    box-shadow: 0 4px 14px rgba(5, 57, 57, 0.2);
+  }
+}

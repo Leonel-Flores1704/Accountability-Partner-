@@ -1,6 +1,9 @@
 {
-	"appId": "io.ionic.demo.pg.cap.ng",
-	"appName": "Photo Gallery Cap Ng",
-	"npmClient": "npm",
-	"webDir": "www"
+	"appId": "com.leonel.appmobile",
+	"appName": "AppMobile",
+	"webDir": "www",
+	"server": {
+		"cleartext": true,
+		"androidScheme": "http"
+	}
 }

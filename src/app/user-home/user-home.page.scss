@@ -1,6 +1,450 @@
-.user-home {
-  display: grid;
-  min-height: 100%;
-  place-items: center;
+.profile-container {
+  padding: 16px 16px 85px;
+  max-width: 600px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.state-box {
+  padding-top: 40px;
+  p {
+    color: var(--app-text-muted);
+    font-size: 0.95rem;
+    margin-top: 10px;
+  }
+}
+
+/* Tarjeta Principal del Avatar */
+.avatar-hero-card {
+  background: var(--app-surface);
+  border-radius: 24px;
+  padding: 28px 20px 22px;
+  box-shadow: var(--app-card-shadow);
+  border: 1px solid var(--app-border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   text-align: center;
+
+  .avatar-frame-wrapper {
+    position: relative;
+    width: 108px;
+    height: 108px;
+    margin-bottom: 14px;
+
+    .avatar-image {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 3px solid var(--app-secondary);
+      box-shadow: 0 6px 18px rgba(5, 57, 57, 0.12);
+    }
+
+    .gender-avatar {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+
+      .avatar-svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+    }
+
+    .photo-badge-btn {
+      position: absolute;
+      bottom: 2px;
+      right: 2px;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: var(--app-primary);
+      color: #ffffff;
+      border: 3px solid #ffffff;
+      box-shadow: 0 3px 8px rgba(5, 57, 57, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+
+      ion-icon {
+        font-size: 18px;
+      }
+
+      &:hover {
+        background: var(--app-secondary);
+      }
+
+      &:active {
+        transform: scale(0.9);
+      }
+    }
+  }
+
+  .user-display-name {
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: var(--app-primary);
+    margin: 0 0 2px 0;
+    letter-spacing: -0.3px;
+  }
+
+  .user-display-email {
+    font-size: 0.88rem;
+    color: var(--app-text-muted);
+    margin: 0 0 10px 0;
+  }
+
+  .role-chip {
+    background: rgba(5, 57, 57, 0.06);
+    color: var(--app-primary);
+    font-size: 0.74rem;
+    font-weight: 700;
+    padding: 4px 12px;
+    border-radius: 20px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+
+    &.admin-role {
+      background: rgba(28, 178, 58, 0.12);
+      color: #117a26;
+      border: 1px solid rgba(28, 178, 58, 0.25);
+    }
+  }
+
+  .photo-shortcuts {
+    display: flex;
+    gap: 10px;
+    margin-top: 16px;
+
+    .shortcut-btn {
+      background: rgba(5, 57, 57, 0.05);
+      border: 1px solid rgba(5, 57, 57, 0.1);
+      border-radius: 12px;
+      padding: 6px 14px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--app-primary);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+
+      ion-icon {
+        font-size: 15px;
+      }
+
+      &:hover {
+        background: rgba(5, 57, 57, 0.1);
+      }
+
+      &:active {
+        transform: scale(0.96);
+      }
+    }
+  }
+}
+
+/* Tarjeta de Formulario */
+.profile-card {
+  background: var(--app-surface);
+  border-radius: var(--app-card-radius);
+  padding: 22px 18px;
+  box-shadow: var(--app-card-shadow);
+  border: 1px solid var(--app-border);
+
+  .card-section-title {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--app-primary);
+    margin: 0 0 18px 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    ion-icon {
+      font-size: 20px;
+      color: var(--app-secondary);
+    }
+  }
+
+  .form-group {
+    margin-bottom: 16px;
+
+    label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 6px;
+      margin-left: 2px;
+    }
+
+    .input-wrapper {
+      display: flex;
+      align-items: center;
+      background: rgba(5, 57, 57, 0.035);
+      border: 1px solid rgba(5, 57, 57, 0.14);
+      border-radius: 14px;
+      padding: 0 14px;
+      transition: all 0.2s ease;
+
+      .input-icon {
+        font-size: 18px;
+        color: var(--app-primary);
+        opacity: 0.65;
+        margin-right: 8px;
+      }
+
+      input {
+        flex: 1;
+        width: 100%;
+        background: transparent;
+        border: none;
+        outline: none;
+        padding: 13px 0;
+        font-size: 0.95rem;
+        color: var(--app-text);
+        font-weight: 500;
+
+        &::placeholder {
+          color: #94a3b8;
+        }
+      }
+
+      &:focus-within {
+        background: #ffffff;
+        border-color: var(--app-secondary);
+        box-shadow: 0 0 0 3px rgba(28, 178, 58, 0.15);
+
+        .input-icon {
+          color: var(--app-secondary);
+          opacity: 1;
+        }
+      }
+    }
+
+    .field-error {
+      color: #dc2626;
+      font-size: 0.78rem;
+      font-weight: 600;
+      margin-top: 5px;
+      margin-left: 4px;
+    }
+  }
+}
+
+/* Selector de Género */
+.gender-selector-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+
+  .gender-btn {
+    background: rgba(5, 57, 57, 0.035);
+    border: 1.5px solid rgba(5, 57, 57, 0.12);
+    border-radius: 14px;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    position: relative;
+    text-align: left;
+
+    .gender-icon-box {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+
+      &.male-box {
+        background: #e0f2fe;
+        color: #0284c7;
+      }
+
+      &.female-box {
+        background: #fce7f3;
+        color: #db2777;
+      }
+    }
+
+    .gender-label {
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--app-text);
+      flex: 1;
+    }
+
+    .check-indicator {
+      font-size: 18px;
+      color: var(--app-secondary);
+    }
+
+    &.selected {
+      background: #ffffff;
+      border-color: var(--app-primary);
+      box-shadow: 0 4px 14px rgba(5, 57, 57, 0.1);
+
+      .gender-label {
+        color: var(--app-primary);
+        font-weight: 700;
+      }
+    }
+
+    &:active {
+      transform: scale(0.97);
+    }
+  }
+}
+
+/* Botón Guardar Cambios */
+.save-btn-wrapper {
+  margin-top: 22px;
+
+  .save-changes-btn {
+    width: 100%;
+    height: 48px;
+    border-radius: 14px;
+    background: var(--app-primary);
+    color: #ffffff;
+    font-size: 0.98rem;
+    font-weight: 700;
+    border: none;
+    outline: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(5, 57, 57, 0.22);
+    transition: all 0.2s ease;
+
+    ion-icon {
+      font-size: 20px;
+    }
+
+    &:disabled {
+      background: #94a3b8;
+      opacity: 0.55;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    &:not(:disabled):hover {
+      background: var(--app-secondary);
+      box-shadow: 0 4px 16px rgba(28, 178, 58, 0.3);
+    }
+
+    &:not(:disabled):active {
+      transform: scale(0.98);
+    }
+  }
+
+  .changes-hint {
+    text-align: center;
+    font-size: 0.76rem;
+    color: var(--app-text-muted);
+    margin: 8px 0 0 0;
+  }
+}
+
+/* Sección de Acciones: Orígenes de Datos y Cerrar Sesión */
+.actions-card {
+  .actions-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+
+    .action-row-btn {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      width: 100%;
+      background: rgba(5, 57, 57, 0.035);
+      border: 1px solid rgba(5, 57, 57, 0.08);
+      border-radius: 14px;
+      padding: 14px 16px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      text-align: left;
+
+      .action-icon-box {
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 20px;
+
+        &.data-source-icon {
+          background: rgba(5, 57, 57, 0.1);
+          color: var(--app-primary);
+        }
+
+        &.logout-icon {
+          background: #fee2e2;
+          color: #dc2626;
+        }
+      }
+
+      .action-text-box {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+
+        .action-title {
+          font-size: 0.95rem;
+          font-weight: 700;
+          color: var(--app-primary);
+
+          &.logout-title {
+            color: #dc2626;
+          }
+        }
+
+        .action-subtitle {
+          font-size: 0.75rem;
+          color: var(--app-text-muted);
+          margin-top: 2px;
+        }
+      }
+
+      .action-chevron {
+        font-size: 18px;
+        color: #94a3b8;
+      }
+
+      &:hover {
+        background: rgba(5, 57, 57, 0.07);
+        transform: translateX(3px);
+      }
+
+      &:active {
+        transform: scale(0.98);
+      }
+
+      &.logout-row-btn {
+        border-color: rgba(220, 38, 38, 0.15);
+
+        &:hover {
+          background: #fef2f2;
+        }
+      }
+    }
+  }
 }

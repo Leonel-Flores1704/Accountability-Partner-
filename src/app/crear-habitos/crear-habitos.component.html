@@ -1,0 +1,102 @@
+<ion-header class="ion-no-border">
+  <ion-toolbar color="primary">
+    <ion-title>Mis Hábitos</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <ion-refresher slot="fixed" (ionRefresh)="loadHabits($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
+
+  <!-- Estado de carga -->
+  <div *ngIf="isLoading" class="ion-padding ion-text-center state-box">
+    <ion-spinner name="crescent" color="primary"></ion-spinner>
+    <p>Cargando tu catálogo de hábitos...</p>
+  </div>
+
+  <div *ngIf="!isLoading" class="habits-container">
+    <!-- Estado vacío -->
+    <div *ngIf="activeHabits.length === 0" class="empty-state-card ion-text-center">
+      <div class="empty-icon-circle">
+        <ion-icon name="list-outline"></ion-icon>
+      </div>
+      <h3>Aún no tienes hábitos</h3>
+      <p>Crea tu primer hábito pulsando el botón flotante (+) de abajo para comenzar a transformar tu rutina diaria.</p>
+    </div>
+
+    <!-- Lista de tarjetas de hábitos separadas -->
+    <div class="habit-cards-list" *ngIf="activeHabits.length > 0">
+      <div
+        *ngFor="let habit of activeHabits"
+        class="habit-card"
+        (click)="openHabitForm(habit)"
+      >
+        <!-- Icono dentro de un círculo de color suave -->
+        <div class="habit-icon-circle" [style.background]="getIconBgColor(habit.color)">
+          <ion-icon [name]="habit.icon || 'star'" [style.color]="habit.color || '#1cb23a'"></ion-icon>
+        </div>
+
+        <!-- Información del hábito -->
+        <div class="habit-info">
+          <h3 class="habit-title">{{ habit.title }}</h3>
+          
+          <div class="habit-meta-row">
+            <!-- Prioridad -->
+            <span class="badge-priority" [ngClass]="'priority-' + habit.priority">
+              {{ getPriorityLabel(habit.priority) }}
+            </span>
+
+            <!-- Frecuencia -->
+            <span class="meta-chip">
+              <ion-icon name="repeat-outline"></ion-icon>
+              {{ getFrequencyLabel(habit) }}
+            </span>
+
+            <!-- Duración (si es timer) -->
+            <span class="meta-chip timer-chip" *ngIf="habit.type === 'TIMER'">
+              <ion-icon name="timer-outline"></ion-icon>
+              {{ getDurationMinutes(habit) }} min
+            </span>
+
+            <!-- Tipo de hábito -->
+            <span class="meta-chip type-chip">
+              <ion-icon [name]="habit.type === 'TIMER' ? 'stopwatch-outline' : 'checkbox-outline'"></ion-icon>
+              {{ habit.type === 'TIMER' ? 'Timer' : 'Check' }}
+            </span>
+          </div>
+        </div>
+
+        <!-- Botones de acción: Editar y Archivar -->
+        <div class="habit-actions-group">
+          <button
+            type="button"
+            class="icon-action-btn edit-btn"
+            (click)="openHabitForm(habit, $event)"
+            aria-label="Editar hábito"
+            title="Editar hábito"
+          >
+            <ion-icon name="create-outline"></ion-icon>
+          </button>
+
+          <button
+            type="button"
+            class="icon-action-btn archive-btn"
+            (click)="archiveHabit(habit, $event)"
+            aria-label="Archivar hábito"
+            title="Archivar hábito"
+          >
+            <ion-icon name="archive-outline"></ion-icon>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Botón Flotante (+) para agregar hábitos -->
+  <ion-fab vertical="bottom" horizontal="end" slot="fixed">
+    <ion-fab-button (click)="openHabitForm()" aria-label="Crear nuevo hábito">
+      <ion-icon name="add"></ion-icon>
+    </ion-fab-button>
+  </ion-fab>
+</ion-content>

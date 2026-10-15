@@ -1,6 +1,6 @@
-﻿import { Component } from '@angular/core';
+import { Component } from '@angular/core';
 import { addIcons } from 'ionicons';
-import { triangle, images, square } from 'ionicons/icons';
+import { checkmarkCircle, addCircle, barChart, person } from 'ionicons/icons';
 
 @Component({
   selector: 'app-tabs',
@@ -10,6 +10,6 @@ import { triangle, images, square } from 'ionicons/icons';
 })
 export class TabsPage {
   constructor() {
-    addIcons({ triangle, images, square });
+    addIcons({ checkmarkCircle, addCircle, barChart, person });
   }
 }

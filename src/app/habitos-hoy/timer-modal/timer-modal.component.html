@@ -1,0 +1,82 @@
+<ion-header class="ion-no-border">
+  <ion-toolbar>
+    <ion-title>Cronómetro</ion-title>
+    <ion-buttons slot="end">
+      <ion-button (click)="close()" color="medium">
+        <ion-icon name="close" slot="icon-only"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding ion-text-center timer-content">
+  <!-- Tarjeta informativa del hábito -->
+  <div class="habit-header-box">
+    <div class="habit-icon-circle" [style.background]="getIconBgColor()">
+      <ion-icon [name]="habit.icon || 'timer-outline'" [style.color]="habit.color || '#1cb23a'"></ion-icon>
+    </div>
+    <h2>{{ habit.title }}</h2>
+    <div class="habit-meta-chips">
+      <span class="badge-priority" [ngClass]="'priority-' + habit.priority">
+        {{ getPriorityLabel(habit.priority) }}
+      </span>
+      <span class="duration-badge">
+        <ion-icon name="hourglass-outline"></ion-icon> Meta: {{ totalDurationMinutes }} min
+      </span>
+    </div>
+  </div>
+
+  <!-- Contenedor del reloj con Anillo SVG animado -->
+  <div class="timer-dial-container">
+    <svg viewBox="0 0 100 100" class="circular-chart">
+      <!-- Círculo de fondo tenue -->
+      <circle
+        class="circle-bg"
+        cx="50"
+        cy="50"
+        r="40"
+      />
+      <!-- Anillo dinámico que se consume en tiempo real -->
+      <circle
+        class="circle"
+        cx="50"
+        cy="50"
+        r="40"
+        transform="rotate(-90 50 50)"
+        [style.stroke]="habit.color || '#1cb23a'"
+        [style.strokeDashoffset]="strokeDashoffset"
+        stroke-dasharray="251.33"
+      />
+      <!-- Texto central del tiempo -->
+      <text x="50" y="48" class="time-text">{{ formatTime }}</text>
+      <text x="50" y="62" class="sub-text">{{ isRunning ? 'en curso' : (remainingSeconds === 0 ? 'completado' : 'pausado') }}</text>
+    </svg>
+  </div>
+
+  <!-- Estimación de fin o estado -->
+  <div class="time-estimation-card" [class.is-running]="isRunning">
+    <ion-icon [name]="isRunning ? 'time-outline' : 'pause-circle-outline'"></ion-icon>
+    <span>{{ isRunning ? 'Termina a las ' + finishTime : 'Cronómetro en pausa' }}</span>
+  </div>
+
+  <!-- Botones de control (Pausar/Reanudar y Detener) -->
+  <div class="timer-controls">
+    <!-- Botón Detener -->
+    <button type="button" class="ctrl-btn stop-btn" (click)="giveUp()" aria-label="Detener cronómetro" title="Detener">
+      <ion-icon name="stop"></ion-icon>
+      <span>Detener</span>
+    </button>
+    
+    <!-- Botón Principal: Pausar / Reanudar -->
+    <button
+      type="button"
+      class="ctrl-btn play-btn"
+      [class.active-running]="isRunning"
+      (click)="toggleTimer()"
+      [attr.aria-label]="isRunning ? 'Pausar cronómetro' : 'Iniciar cronómetro'"
+    >
+      <ion-icon [name]="isRunning ? 'pause' : 'play'"></ion-icon>
+      <span>{{ isRunning ? 'Pausar' : 'Iniciar' }}</span>
+    </button>
+  </div>
+</ion-content>

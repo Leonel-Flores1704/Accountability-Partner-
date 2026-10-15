@@ -1,13 +1,17 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject, NgZone } from '@angular/core';
 import axios, { AxiosError } from 'axios';
-import { environment } from '../../environments/environment';
+import { ApiConfigService } from './api-config.service';
+import { NetworkLoggerService } from './network-logger.service';
 
-// 1. Interfaz actualizada para coincidir exactamente con tu base de datos appmovil
+// 1. Interfaz actualizada para coincidir exactamente base de datos appmovil
 export interface User {
   id: number;
   name: string;
   email: string;
-  role_id: number; // Usamos role_id como en MySQL
+  role_id: number; 
+  avatar_url?: string;
+  timezone?: string;
+  gender?: 'Masculino' | 'Femenino' | null;
   created_at?: string;
 }
 
@@ -17,13 +21,16 @@ export interface UserPayload {
   email: string;
   password?: string;
   role_id: number;
+  avatar_url?: string;
+  timezone?: string;
+  gender?: 'Masculino' | 'Femenino' | null;
 }
 
 export type UserUpdatePayload = Partial<UserPayload>;
 
 export interface LoginResult {
   user: User;
-  token?: string; // Opcional, ya que el PHP actual no genera tokens JWT
+  token?: string; 
 }
 
 export interface ApiResponse<T> {
@@ -34,61 +41,100 @@ export interface ApiResponse<T> {
 
 @Injectable({ providedIn: 'root' })
 export class UserApiService {
-  private readonly client = axios.create({
-    baseURL: environment.apiUrl,
+  private apiConfig = inject(ApiConfigService);
+  private networkLogger = inject(NetworkLoggerService);
+  private ngZone = inject(NgZone);
+
+  private readonly client = axios.create({// Configuración de la instancia de Axios, sin baseURL fija: se resuelve por petición en el interceptor
     headers: { 'Content-Type': 'application/json' }
-  });
+  });// luego se va a aysnc login
 
   constructor() {
-    this.client.interceptors.request.use((config) => {
+    this.client.interceptors.request.use(async (config) => {
+      config.baseURL = await this.apiConfig.getApiUrl(); // <-- lee la IP guardada en cada petición
       const token = localStorage.getItem('auth_token');
       if (token) config.headers.Authorization = `Bearer ${token}`;
       return config;
     });
-  }
 
+    this.client.interceptors.response.use(
+      (response) => {
+        this.ngZone.run(() => {
+          this.networkLogger.addLog({
+            method: response.config.method?.toUpperCase() || 'GET',
+            url: `${response.config.baseURL}${response.config.url}`,
+            reqHeaders: response.config.headers,
+            reqPayload: response.config.data,
+            status: response.status,
+            resData: response.data,
+            isError: false,
+            ipTarget: response.config.baseURL || ''
+          });
+        });
+        return response;
+      },
+      (error) => {
+        this.ngZone.run(() => {
+          this.networkLogger.addLog({
+            method: error.config?.method?.toUpperCase() || 'GET',
+            url: `${error.config?.baseURL}${error.config?.url}`,
+            reqHeaders: error.config?.headers,
+            reqPayload: error.config?.data,
+            status: error.response?.status,
+            resData: error.response?.data,
+            error: error.message,
+            isError: true,
+            ipTarget: error.config?.baseURL || ''
+          });
+        });
+        return Promise.reject(error);
+      }
+    );
+  }
+// el post y si conicide con el email y pass del body y se va a api.php para verficiar el metodo y la accion
   async login(email: string, password: string): Promise<LoginResult> {
     const response = await this.client.post<ApiResponse<LoginResult>>('?action=login', { email, password });
-    return response.data.data;
+    return this.ngZone.run(() => response.data.data);
   }
 
-  async register(name: string, email: string, password: string): Promise<LoginResult> {
-    const response = await this.client.post<ApiResponse<User>>('?resource=users', {
+  async register(name: string, email: string, password: string, timezone?: string): Promise<LoginResult> {
+    const response = await this.client.post<ApiResponse<User>>('?action=register', {
       name,
       email,
-      password
+      password,
+      timezone
     });
-    return { user: response.data.data };
+    return this.ngZone.run(() => ({ user: response.data.data }));
   }
 
-  // 3. ¡CORREGIDO! Ahora apunta a '?resource=users' y devuelve directamente el arreglo de usuarios
   async list(): Promise<User[]> {
     const response = await this.client.get<ApiResponse<User[]>>('?resource=users');
-    return response.data.data;
+    return this.ngZone.run(() => response.data.data);
   }
 
   async get(id: number): Promise<User> {
     const response = await this.client.get<ApiResponse<User>>(`?resource=users&id=${id}`);
-    return response.data.data;
+    return this.ngZone.run(() => response.data.data);
   }
 
   async create(user: UserPayload): Promise<User> {
     const response = await this.client.post<ApiResponse<User>>('?resource=users', user);
-    return response.data.data;
+    return this.ngZone.run(() => response.data.data);
   }
 
   async replace(id: number, user: UserPayload): Promise<User> {
     const response = await this.client.put<ApiResponse<User>>(`?resource=users&id=${id}`, user);
-    return response.data.data;
+    return this.ngZone.run(() => response.data.data);
   }
 
   async update(id: number, changes: UserUpdatePayload): Promise<User> {
     const response = await this.client.patch<ApiResponse<User>>(`?resource=users&id=${id}`, changes);
-    return response.data.data;
+    return this.ngZone.run(() => response.data.data);
   }
 
   async delete(id: number): Promise<void> {
     await this.client.delete(`?resource=users&id=${id}`);
+    return this.ngZone.run(() => {});
   }
 
   static errorMessage(error: unknown): string {

@@ -1,0 +1,57 @@
+<ion-header class="ion-no-border">
+  <ion-toolbar color="primary">
+    <ion-buttons slot="start">
+      <ion-button (click)="goBack()">
+        <ion-icon name="arrow-back" slot="icon-only"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+    <ion-title>Orígenes de Datos</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding">
+  <div class="data-sources-container">
+    <div class="info-card">
+      <div class="info-icon-box">
+        <ion-icon name="server-outline"></ion-icon>
+      </div>
+      <p>
+        Configura aquí la conexión al servidor (backend PHP). Todas las pantallas de la aplicación se conectarán automáticamente a esta ruta.
+      </p>
+    </div>
+
+    <div class="config-card">
+      <div class="form-group">
+        <label>Protocolo de conexión</label>
+        <div class="select-wrapper">
+          <ion-select [(ngModel)]="connectionData.protocol" interface="popover" placeholder="Selecciona protocolo">
+            <ion-select-option value="http">HTTP (Servidor local / IP estándar)</ion-select-option>
+            <ion-select-option value="https">HTTPS (Seguro)</ion-select-option>
+          </ion-select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Dirección IP o Dominio</label>
+        <div class="input-wrapper">
+          <ion-icon name="globe-outline" class="input-icon"></ion-icon>
+          <input [(ngModel)]="connectionData.ip" type="text" placeholder="Ej: 192.168.1.104 o localhost" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Puerto</label>
+        <div class="input-wrapper">
+          <ion-icon name="terminal-outline" class="input-icon"></ion-icon>
+          <input [(ngModel)]="connectionData.port" type="text" placeholder="Ej: 80 o 8080" />
+        </div>
+      </div>
+
+      <div class="save-btn-wrapper">
+        <button type="button" class="save-config-btn" (click)="save()">
+          <ion-icon name="save-outline"></ion-icon> Guardar Configuración
+        </button>
+      </div>
+    </div>
+  </div>
+</ion-content>

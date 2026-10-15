@@ -1,0 +1,230 @@
+.stats-container {
+  padding: 16px 16px 85px;
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+.state-box {
+  padding-top: 40px;
+  p {
+    color: var(--app-text-muted);
+    font-size: 0.95rem;
+    margin-top: 10px;
+  }
+}
+
+/* Rejilla de Métricas */
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 24px;
+
+  .metric-card {
+    background: var(--app-surface);
+    border-radius: var(--app-card-radius);
+    padding: 16px 10px;
+    box-shadow: var(--app-card-shadow);
+    border: 1px solid var(--app-border);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    transition: transform 0.2s ease;
+
+    .metric-icon-box {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      margin-bottom: 8px;
+
+      &.success-box {
+        background: rgba(28, 178, 58, 0.12);
+        color: var(--app-secondary);
+      }
+
+      &.primary-box {
+        background: rgba(5, 57, 57, 0.08);
+        color: var(--app-primary);
+      }
+
+      &.streak-box {
+        background: #fef3c7;
+        color: #d97706;
+      }
+    }
+
+    .metric-value {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: var(--app-primary);
+      line-height: 1.2;
+    }
+
+    .metric-label {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--app-text-muted);
+      margin-top: 4px;
+    }
+
+    &.highlight-card {
+      border-color: rgba(28, 178, 58, 0.25);
+      background: #fcfefe;
+    }
+  }
+}
+
+.section-header {
+  margin-bottom: 14px;
+  h3 {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--app-primary);
+    margin: 0;
+  }
+}
+
+.empty-state-card {
+  background: #ffffff;
+  border-radius: 24px;
+  padding: 40px 24px;
+  box-shadow: var(--app-card-shadow);
+  border: 1px solid var(--app-border);
+
+  .empty-icon-circle {
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    background: rgba(5, 57, 57, 0.08);
+    color: var(--app-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 14px;
+    font-size: 32px;
+  }
+
+  h3 {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--app-primary);
+    margin: 0 0 6px 0;
+  }
+
+  p {
+    font-size: 0.88rem;
+    color: var(--app-text-muted);
+    margin: 0;
+  }
+}
+
+/* Lista de Tarjetas de Estadísticas por Hábito */
+.habit-stats-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.habit-stat-card {
+  background: var(--app-surface);
+  border-radius: var(--app-card-radius);
+  padding: 16px;
+  box-shadow: var(--app-card-shadow);
+  border: 1px solid var(--app-border);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  .stat-card-top {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    .stat-icon-circle {
+      width: 46px;
+      height: 46px;
+      min-width: 46px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+
+      ion-icon {
+        font-size: 24px;
+      }
+    }
+
+    .stat-info {
+      flex: 1;
+      min-width: 0;
+
+      .stat-title {
+        font-size: 1rem;
+        font-weight: 700;
+        color: var(--app-primary);
+        margin: 0 0 4px 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .stat-meta {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+
+        .streak-pill {
+          font-size: 0.72rem;
+          font-weight: 700;
+          color: #b45309;
+          background: #fef3c7;
+          padding: 2px 8px;
+          border-radius: 10px;
+          display: inline-flex;
+          align-items: center;
+          gap: 3px;
+
+          ion-icon {
+            font-size: 11px;
+            color: #d97706;
+          }
+        }
+
+        .best-streak-pill {
+          font-size: 0.72rem;
+          font-weight: 600;
+          color: #64748b;
+          background: #f1f5f9;
+          padding: 2px 7px;
+          border-radius: 10px;
+        }
+      }
+    }
+
+    .stat-percentage {
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: var(--app-primary);
+    }
+  }
+
+  .progress-bar-bg {
+    width: 100%;
+    height: 7px;
+    background: #edf2f0;
+    border-radius: 10px;
+    overflow: hidden;
+
+    .progress-bar-fill {
+      height: 100%;
+      border-radius: 10px;
+      transition: width 0.6s ease;
+    }
+  }
+}

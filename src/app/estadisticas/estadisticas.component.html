@@ -1,0 +1,97 @@
+<ion-header class="ion-no-border">
+  <ion-toolbar color="primary">
+    <ion-title>Estadísticas</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <ion-refresher slot="fixed" (ionRefresh)="loadStats($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
+
+  <div *ngIf="isLoading" class="ion-padding ion-text-center state-box">
+    <ion-spinner name="crescent" color="primary"></ion-spinner>
+    <p>Calculando tus estadísticas y rachas...</p>
+  </div>
+
+  <div *ngIf="!isLoading" class="stats-container">
+    <!-- MÉTRICAS PRINCIPALES -->
+    <div class="metrics-grid">
+      <!-- Tarjeta 1: Tasa de Éxito -->
+      <div class="metric-card highlight-card">
+        <div class="metric-icon-box success-box">
+          <ion-icon name="trending-up-outline"></ion-icon>
+        </div>
+        <div class="metric-value">{{ stats?.success_rate || 0 }}%</div>
+        <div class="metric-label">Tasa de éxito</div>
+      </div>
+
+      <!-- Tarjeta 2: Hábitos Completados -->
+      <div class="metric-card">
+        <div class="metric-icon-box primary-box">
+          <ion-icon name="checkmark-done-outline"></ion-icon>
+        </div>
+        <div class="metric-value">{{ stats?.completed || 0 }}</div>
+        <div class="metric-label">Completados</div>
+      </div>
+
+      <!-- Tarjeta 3: Mejor Racha -->
+      <div class="metric-card">
+        <div class="metric-icon-box streak-box">
+          <ion-icon name="flame-outline"></ion-icon>
+        </div>
+        <div class="metric-value">{{ getBestCurrentStreak() }} d</div>
+        <div class="metric-label">Mejor racha</div>
+      </div>
+    </div>
+
+    <!-- SECCIÓN: RENDIMIENTO POR HÁBITO -->
+    <div class="section-header">
+      <h3>Progreso por Hábito</h3>
+    </div>
+
+    <div *ngIf="!stats?.habits || stats?.habits?.length === 0" class="empty-state-card ion-text-center">
+      <div class="empty-icon-circle">
+        <ion-icon name="bar-chart-outline"></ion-icon>
+      </div>
+      <h3>Sin hábitos registrados</h3>
+      <p>Crea hábitos y márcalos como completados para ver tus estadísticas y rachas aquí.</p>
+    </div>
+
+    <div class="habit-stats-list" *ngIf="stats && stats.habits && stats.habits.length > 0">
+      <div *ngFor="let item of stats.habits" class="habit-stat-card">
+        <div class="stat-card-top">
+          <!-- Icono con círculo de color suave -->
+          <div class="stat-icon-circle" [style.background]="getIconBgColor(item.color)">
+            <ion-icon [name]="item.icon || 'star'" [style.color]="item.color || '#1cb23a'"></ion-icon>
+          </div>
+
+          <div class="stat-info">
+            <h4 class="stat-title">{{ item.title }}</h4>
+            <div class="stat-meta">
+              <span class="streak-pill">
+                <ion-icon name="flame"></ion-icon> {{ item.current_streak }} días seguidos
+              </span>
+              <span class="best-streak-pill" *ngIf="item.best_streak > 0">
+                Récord: {{ item.best_streak }}d
+              </span>
+            </div>
+          </div>
+
+          <div class="stat-percentage">
+            {{ item.success_rate }}%
+          </div>
+        </div>
+
+        <!-- Barra de progreso -->
+        <div class="progress-bar-bg">
+          <div
+            class="progress-bar-fill"
+            [style.width]="item.success_rate + '%'"
+            [style.background]="item.color || '#1cb23a'"
+          ></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</ion-content>

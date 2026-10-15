@@ -1,14 +1,19 @@
 {
-	"appId": "io.ionic.demo.pg.cap.ng",
-	"appName": "Photo Gallery Cap Ng",
-	"npmClient": "npm",
+	"appId": "com.leonel.appmobile",
+	"appName": "AppMobile",
 	"webDir": "www",
+	"server": {
+		"cleartext": true,
+		"androidScheme": "http"
+	},
 	"packageClassList": [
+		"BluetoothLe",
 		"AppPlugin",
 		"CAPCameraPlugin",
 		"FilesystemPlugin",
 		"HapticsPlugin",
 		"KeyboardPlugin",
+		"CAPNetworkPlugin",
 		"PreferencesPlugin",
 		"SplashScreenPlugin",
 		"StatusBarPlugin"

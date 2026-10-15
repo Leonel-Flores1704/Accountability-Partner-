@@ -1,8 +1,8 @@
-import { Component, OnInit, NgZone, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, NgZone, ChangeDetectorRef, inject } from '@angular/core';
 import axios from 'axios';
 import { AlertController } from '@ionic/angular';
 import { Router } from '@angular/router';
-import { environment } from '../../environments/environment';
+import { ApiConfigService } from '../services/api-config.service';
 
 @Component({
   selector: 'app-dashboard',
@@ -11,7 +11,7 @@ import { environment } from '../../environments/environment';
   standalone: false,
 })
 export class DashboardPage implements OnInit {
-  private API_URL = environment.apiUrl;
+  private apiConfig = inject(ApiConfigService);
 
   users: any[] = [];
   searchTerm = '';
@@ -38,11 +38,10 @@ export class DashboardPage implements OnInit {
     this.getUsers();
   }
 
-
-
   ionViewWillEnter() {
     this.getUsers();
   }
+
   get filteredUsers() {
     const term = this.searchTerm.trim().toLowerCase();
     if (!term) return this.users;
@@ -65,20 +64,20 @@ export class DashboardPage implements OnInit {
     return this.users.filter((u) => u.role_id === 2).length;
   }
 
-async getUsers() {
-  console.log('getUsers() llamado');
-  try {
-    const res = await axios.get(`${this.API_URL}?resource=users`);
-    console.log('Respuesta recibida:', res.data);
-    this.ngZone.run(() => {
-      this.users = res.data.data;
-      console.log('this.users actualizado:', this.users);
-      this.cdr.detectChanges();
-    });
-  } catch (err) {
-    console.error('Error al obtener usuarios', err);
+  async getUsers() {
+    console.log('getUsers() llamado');
+    try {
+      const res = await axios.get(`${this.apiConfig.getApiUrl()}?resource=users`);
+      console.log('Respuesta recibida:', res.data);
+      this.ngZone.run(() => {
+        this.users = res.data.data;
+        console.log('this.users actualizado:', this.users);
+        this.cdr.detectChanges();
+      });
+    } catch (err) {
+      console.error('Error al obtener usuarios', err);
+    }
   }
-}
 
   openAddForm() {
     this.isEditing = false;
@@ -102,9 +101,9 @@ async getUsers() {
       if (this.isEditing) {
         const payload = { ...this.formData };
         if (!payload.password) delete payload.password;
-        await axios.patch(`${this.API_URL}?resource=users&id=${this.formData.id}`, payload);
+        await axios.patch(`${this.apiConfig.getApiUrl()}?resource=users&id=${this.formData.id}`, payload);
       } else {
-        await axios.post(`${this.API_URL}?resource=users`, this.formData);
+        await axios.post(`${this.apiConfig.getApiUrl()}?resource=users`, this.formData);
       }
       this.showForm = false;
       await this.getUsers();
@@ -131,7 +130,7 @@ async getUsers() {
 
   async deleteUser(id: number) {
     try {
-      await axios.delete(`${this.API_URL}?resource=users&id=${id}`);
+      await axios.delete(`${this.apiConfig.getApiUrl()}?resource=users&id=${id}`);
       await this.getUsers();
     } catch (err) {
       console.error('Error al eliminar usuario', err);
@@ -167,5 +166,5 @@ async getUsers() {
     localStorage.removeItem('user');
     localStorage.removeItem('auth_token');
     this.router.navigateByUrl('/login', { replaceUrl: true });
-}
+  }
 }
