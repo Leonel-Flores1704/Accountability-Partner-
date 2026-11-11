@@ -1,0 +1,116 @@
+<ion-header class="ion-no-border">
+  <ion-toolbar color="primary">
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/user-home"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Registros de Hábitos</ion-title>
+    <ion-buttons slot="end">
+      <!-- Botón sincronizar -->
+      <ion-button (click)="syncToSQLite()" title="Sincronizar a SQLite">
+        <ion-icon name="cloud-download-outline" slot="icon-only"></ion-icon>
+      </ion-button>
+      <!-- Toggle online/offline -->
+      <ion-button (click)="toggleMode()" title="Cambiar modo">
+        <ion-icon [name]="mode === 'online' ? 'wifi-outline' : 'cloud-offline-outline'" slot="icon-only"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="registros-content">
+
+  <!-- Badge de estado de conexión -->
+  <div class="connection-banner" [class.online]="mode === 'online'" [class.offline]="mode === 'offline'">
+    <ion-icon [name]="mode === 'online' ? 'wifi-outline' : 'cloud-offline-outline'"></ion-icon>
+    <span>{{ modeLabel }}</span>
+    <ion-spinner *ngIf="isDetecting" name="dots" class="detect-spinner"></ion-spinner>
+  </div>
+
+  <!-- Controles: pageSize + filtro status -->
+  <div class="controls-row ion-padding-horizontal">
+    <div class="control-group">
+      <label>Por página</label>
+      <select [(ngModel)]="pageSize" (ngModelChange)="onPageSizeChange()" class="native-select">
+        <option *ngFor="let opt of pageSizeOptions" [value]="opt">{{ opt }}</option>
+      </select>
+    </div>
+
+    <div class="control-group">
+      <label>Estado</label>
+      <select [(ngModel)]="statusFilter" (ngModelChange)="onStatusFilterChange()" class="native-select">
+        <option value="">Todos</option>
+        <option value="PENDING">PENDING</option>
+        <option value="COMPLETED">COMPLETED</option>
+      </select>
+    </div>
+
+    <div class="total-badge">
+      Total: <strong>{{ total }}</strong> registros
+    </div>
+  </div>
+
+  <!-- Loading -->
+  <div *ngIf="isLoading" class="loading-box ion-text-center ion-padding">
+    <ion-spinner name="crescent" color="primary"></ion-spinner>
+    <p>Cargando registros...</p>
+  </div>
+
+  <!-- Sin registros -->
+  <div *ngIf="!isLoading && items.length === 0" class="empty-box ion-text-center ion-padding">
+    <ion-icon name="document-outline" class="empty-icon"></ion-icon>
+    <p>No hay registros para mostrar.</p>
+  </div>
+
+  <!-- Lista de tarjetas -->
+  <div class="cards-list" *ngIf="!isLoading && items.length > 0">
+    <div class="habit-card" *ngFor="let log of items">
+      <div class="card-header-row">
+        <span class="log-id">#{{ log.id }}</span>
+        <span class="status-chip" [class.completed]="log.status === 'COMPLETED'" [class.pending]="log.status === 'PENDING'">
+          <ion-icon [name]="log.status === 'COMPLETED' ? 'checkmark-circle-outline' : 'time-outline'"></ion-icon>
+          {{ log.status }}
+        </span>
+      </div>
+      <div class="card-body">
+        <div class="card-row">
+          <ion-icon name="barbell-outline" class="row-icon"></ion-icon>
+          <span class="row-label">Hábito</span>
+          <span class="row-value">ID {{ log.habitId }}</span>
+        </div>
+        <div class="card-row">
+          <ion-icon name="calendar-outline" class="row-icon"></ion-icon>
+          <span class="row-label">Fecha</span>
+          <span class="row-value">{{ formatDate(log.date) }}</span>
+        </div>
+        <div class="card-row">
+          <ion-icon name="timer-outline" class="row-icon"></ion-icon>
+          <span class="row-label">Progreso</span>
+          <span class="row-value">{{ log.progressTime }} min</span>
+        </div>
+        <div class="card-row" *ngIf="log.completedAt">
+          <ion-icon name="checkmark-done-outline" class="row-icon"></ion-icon>
+          <span class="row-label">Completado</span>
+          <span class="row-value">{{ formatDatetime(log.completedAt) }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Paginador -->
+  <div class="pager-row" *ngIf="!isLoading && totalPages > 1">
+    <button class="pager-btn" (click)="prevPage()" [disabled]="page <= 1">
+      <ion-icon name="chevron-back-outline"></ion-icon> Anterior
+    </button>
+
+    <span class="pager-info">Página <strong>{{ page }}</strong> de <strong>{{ totalPages }}</strong></span>
+
+    <button class="pager-btn" (click)="nextPage()" [disabled]="page >= totalPages">
+      Siguiente <ion-icon name="chevron-forward-outline"></ion-icon>
+    </button>
+  </div>
+
+  <!-- Espacio inferior -->
+  <div style="height: 32px;"></div>
+
+</ion-content>
+

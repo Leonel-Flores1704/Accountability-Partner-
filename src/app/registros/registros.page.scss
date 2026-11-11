@@ -1,0 +1,251 @@
+// ─── Registros Page Styles ────────────────────────────────────────────────────
+
+.registros-content {
+  --background: #f5f7fa;
+}
+
+// ─── Banner de conexión ───────────────────────────────────────────────────────
+
+.connection-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+
+  ion-icon {
+    font-size: 18px;
+  }
+
+  .detect-spinner {
+    --color: currentColor;
+    width: 16px;
+    height: 16px;
+    margin-left: auto;
+  }
+
+  &.online {
+    background: #dcfce7;
+    color: #15803d;
+    border-bottom: 2px solid #86efac;
+  }
+
+  &.offline {
+    background: #fff7ed;
+    color: #c2410c;
+    border-bottom: 2px solid #fed7aa;
+  }
+}
+
+// ─── Controles ────────────────────────────────────────────────────────────────
+
+.controls-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+  flex-wrap: wrap;
+}
+
+.control-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  label {
+    font-size: 11px;
+    color: #64748b;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+}
+
+.native-select {
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 13px;
+  color: #334155;
+  background: #f8fafc;
+  min-width: 100px;
+  outline: none;
+
+  &:focus {
+    border-color: var(--ion-color-primary);
+  }
+}
+
+.total-badge {
+  margin-left: auto;
+  font-size: 13px;
+  color: #475569;
+  background: #f1f5f9;
+  padding: 6px 12px;
+  border-radius: 20px;
+
+  strong {
+    color: var(--ion-color-primary);
+  }
+}
+
+// ─── Loading / Empty ──────────────────────────────────────────────────────────
+
+.loading-box,
+.empty-box {
+  padding: 48px 16px;
+  color: #94a3b8;
+
+  p {
+    margin-top: 12px;
+    font-size: 14px;
+  }
+}
+
+.empty-icon {
+  font-size: 48px;
+  color: #cbd5e1;
+}
+
+// ─── Cards ────────────────────────────────────────────────────────────────────
+
+.cards-list {
+  padding: 12px 12px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.habit-card {
+  background: #ffffff;
+  border-radius: 14px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+}
+
+.card-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px 8px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.log-id {
+  font-size: 12px;
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+.status-chip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  padding: 3px 10px;
+  border-radius: 20px;
+
+  ion-icon {
+    font-size: 13px;
+  }
+
+  &.completed {
+    background: #dcfce7;
+    color: #15803d;
+  }
+
+  &.pending {
+    background: #fff7ed;
+    color: #c2410c;
+  }
+}
+
+.card-body {
+  padding: 10px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.card-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+
+  .row-icon {
+    font-size: 15px;
+    color: var(--ion-color-primary);
+    flex-shrink: 0;
+    width: 18px;
+  }
+
+  .row-label {
+    color: #64748b;
+    min-width: 70px;
+    font-size: 12px;
+  }
+
+  .row-value {
+    color: #1e293b;
+    font-weight: 500;
+    font-size: 13px;
+  }
+}
+
+// ─── Paginador ────────────────────────────────────────────────────────────────
+
+.pager-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 16px;
+  margin-top: 4px;
+}
+
+.pager-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 8px 14px;
+  font-size: 13px;
+  color: var(--ion-color-primary);
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+
+  ion-icon {
+    font-size: 16px;
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  &:not(:disabled):active {
+    background: var(--ion-color-primary);
+    color: #ffffff;
+  }
+}
+
+.pager-info {
+  font-size: 13px;
+  color: #475569;
+
+  strong {
+    color: #1e293b;
+  }
+}
+

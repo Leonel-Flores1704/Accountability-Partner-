@@ -47,6 +47,16 @@
         </div>
       </div>
 
+      <!-- Puerto GraphQL (separado del PHP) -->
+      <div class="form-group">
+        <label>Puerto GraphQL</label>
+        <div class="input-wrapper">
+          <ion-icon name="git-branch-outline" class="input-icon"></ion-icon>
+          <input [(ngModel)]="graphqlPort" type="text" placeholder="Ej: 4000" />
+        </div>
+        <p class="field-hint">Puerto del servidor Node.js GraphQL (por defecto 4000). La IP se comparte con el backend PHP.</p>
+      </div>
+
       <div class="save-btn-wrapper">
         <button type="button" class="save-config-btn" (click)="save()">
           <ion-icon name="save-outline"></ion-icon> Guardar Configuración

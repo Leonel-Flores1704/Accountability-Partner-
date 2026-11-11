@@ -1,6 +1,7 @@
 import { Component, inject, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { ApiConfigService, ApiConnectionData } from '../services/api-config.service';
+import { GraphqlApiService } from '../services/graphql-api.service';
 import Swal from 'sweetalert2';
 
 @Component({
@@ -11,6 +12,7 @@ import Swal from 'sweetalert2';
 })
 export class DataSourcesPage implements OnInit {
   private apiConfig = inject(ApiConfigService);
+  private graphqlApi = inject(GraphqlApiService);
   private router = inject(Router);
 
   connectionData: ApiConnectionData = {
@@ -19,20 +21,23 @@ export class DataSourcesPage implements OnInit {
     port: '80'
   };
 
-  ngOnInit() {
-    this.apiConfig.getConnectionData().then(data => {
-      this.connectionData = data;
-    });
+  graphqlPort: string = '4000';
+
+  async ngOnInit() {
+    this.connectionData = await this.apiConfig.getConnectionData();
+    this.graphqlPort = await this.graphqlApi.getGraphqlPort();
   }
 
   async save() {
     await this.apiConfig.setConnectionData(this.connectionData);
+    await this.graphqlApi.setGraphqlPort(this.graphqlPort);
     Swal.fire({
       icon: 'success',
       title: 'Guardado',
       text: 'La configuración de origen de datos ha sido actualizada.',
       timer: 2000,
-      showConfirmButton: false
+      showConfirmButton: false,
+      heightAuto: false
     });
     this.router.navigate(['/tabs/user-home']);
   }

@@ -32,6 +32,16 @@ const routes: Routes = [
     loadChildren: () => import('./data-sources/data-sources.module').then( m => m.DataSourcesPageModule)
   },
   {
+    path: 'ble-scanner',
+    loadChildren: () => import('./ble-scanner/ble-scanner.module').then(m => m.BleScannerPageModule),
+    canActivate: [authGuard]
+  },
+  {
+    path: 'registros',
+    loadChildren: () => import('./registros/registros.module').then(m => m.RegistrosModule),
+    canActivate: [authGuard]
+  },
+  {
     path: '**',
     redirectTo: 'login'
   }

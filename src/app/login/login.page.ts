@@ -1,11 +1,33 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnInit, NgZone } from '@angular/core';
 import { Router } from '@angular/router';
-import { ModalController } from '@ionic/angular';
+import { ModalController, NavController } from '@ionic/angular';
 import Swal from 'sweetalert2';
 import { UserApiService } from '../services/user-api.service';
 import { ApiConfigService, ApiConnectionData } from '../services/api-config.service';
 import { NetworkLoggerService, NetworkLog } from '../services/network-logger.service';
 import { NetworkLoggerModalComponent } from '../components/network-logger-modal/network-logger-modal.component';
+import { SqliteService } from '../services/sqlite.service';
+
+// ─── Helpers de hash con Web Crypto ──────────────────────────────────────────
+async function generateSalt(): Promise<string> {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function hashPassword(salt: string, password: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const data = encoder.encode(salt + password);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(hashBuffer))
+    .map(b => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+async function verifyPassword(salt: string, storedHash: string, password: string): Promise<boolean> {
+  const hash = await hashPassword(salt, password);
+  return hash === storedHash;
+}
+// ─────────────────────────────────────────────────────────────────────────────
 
 @Component({
   selector: 'app-login',
@@ -15,10 +37,13 @@ import { NetworkLoggerModalComponent } from '../components/network-logger-modal/
 })
 export class LoginPage implements OnInit {
   private router = inject(Router);
+  private navCtrl = inject(NavController);
+  private ngZone = inject(NgZone);
   private userApi = inject(UserApiService);
   private apiConfig = inject(ApiConfigService);
   private networkLogger = inject(NetworkLoggerService);
   private modalCtrl = inject(ModalController);
+  private sqliteService = inject(SqliteService);
 
   connectionData: ApiConnectionData = {
     protocol: 'http',
@@ -27,7 +52,7 @@ export class LoginPage implements OnInit {
   };
   
   testingConnection = false;
-  lastLog?: NetworkLog; // Mensaje dinámico debajo de password
+  lastLog?: NetworkLog;
 
   credentials = {
     email: '',
@@ -39,7 +64,6 @@ export class LoginPage implements OnInit {
       this.connectionData = data;
     });
 
-    // Escuchar el último log de red
     this.networkLogger.logs$.subscribe(logs => {
       if (logs.length > 0) {
         this.lastLog = logs[0];
@@ -104,10 +128,23 @@ async testConnection() {
       return;
     }
 
+    // ── Intento online ────────────────────────────────────────────────────
     try {
       const login = await this.userApi.login(this.credentials.email, this.credentials.password);
       localStorage.setItem('user', JSON.stringify(login.user));
-      localStorage.setItem('auth_token', login.token || 'token-generico');
+      const authToken = login.token || 'auth_token_active';
+      localStorage.setItem('auth_token', authToken);
+
+      // Guardar en caché SQLite (con hash+salt via Web Crypto)
+      try {
+        await this.sqliteService.initDB();
+        const salt = await generateSalt();
+        const hash = await hashPassword(salt, this.credentials.password);
+        await this.sqliteService.saveUserCache(login.user, hash, salt);
+      } catch (cacheErr) {
+        console.warn('No se pudo guardar en caché SQLite:', cacheErr);
+      }
+
       await Swal.fire({
         icon: 'success',
         title: 'Welcome!',
@@ -116,20 +153,89 @@ async testConnection() {
         timer: 1500,
         heightAuto: false
       });
-      if (login.user.role_id === 1) {
-        await this.router.navigate(['/dashboard']);
-      } else {
-        await this.router.navigate(['/tabs/habitos-hoy']);
-      }
-    } catch (error) {
-      Swal.fire({
-        icon: 'error',
-        title: 'Sign-in failed',
-        text: UserApiService.errorMessage(error),
-        background: '#1f2937',
-        color: '#fff',
-        heightAuto: false
+
+      const targetUrl = Number(login.user.role_id) === 1 ? '/dashboard' : '/tabs/habitos-hoy';
+      await this.ngZone.run(async () => {
+        await this.navCtrl.navigateRoot(targetUrl);
       });
+      return;
+    } catch (error: any) {
+      // Si es error de red (no de credenciales), intentar offline
+      const isNetworkError =
+        error?.code === 'ERR_NETWORK' ||
+        error?.message?.toLowerCase().includes('network') ||
+        error?.message?.toLowerCase().includes('timeout') ||
+        !error?.response;
+
+      if (!isNetworkError) {
+        // Error de credenciales del servidor → mostrar error normal
+        Swal.fire({
+          icon: 'error',
+          title: 'Sign-in failed',
+          text: UserApiService.errorMessage(error),
+          heightAuto: false
+        });
+        return;
+      }
+
+      // ── Fallback offline ────────────────────────────────────────────────
+      try {
+        await this.sqliteService.initDB();
+        const cached = await this.sqliteService.findUserByEmail(this.credentials.email);
+
+        if (!cached) {
+          Swal.fire({
+            icon: 'error',
+            title: 'Sin conexión',
+            text: 'No hay conexión con el servidor y este usuario no tiene sesión guardada en este dispositivo.',
+            heightAuto: false
+          });
+          return;
+        }
+
+        const valid = await verifyPassword(cached.salt, cached.password_hash, this.credentials.password);
+        if (!valid) {
+          Swal.fire({
+            icon: 'error',
+            title: 'Contraseña incorrecta',
+            text: 'Las credenciales no coinciden con la sesión guardada en este dispositivo.',
+            heightAuto: false
+          });
+          return;
+        }
+
+        // Login offline exitoso
+        const offlineUser = {
+          id: cached.id,
+          email: cached.email,
+          name: cached.name,
+          role_id: cached.role_id,
+          avatar_url: cached.avatar_url,
+        };
+        localStorage.setItem('user', JSON.stringify(offlineUser));
+        localStorage.setItem('auth_token', 'offline_session');
+
+        await Swal.fire({
+          icon: 'info',
+          title: 'Modo sin conexión',
+          text: `Bienvenido ${cached.name}. Estás en modo OFFLINE (datos locales).`,
+          timer: 2000,
+          showConfirmButton: false,
+          heightAuto: false
+        });
+
+        const targetUrl = Number(cached.role_id) === 1 ? '/dashboard' : '/tabs/habitos-hoy';
+        await this.ngZone.run(async () => {
+          await this.navCtrl.navigateRoot(targetUrl);
+        });
+      } catch (offlineErr) {
+        Swal.fire({
+          icon: 'error',
+          title: 'Error',
+          text: 'No se pudo acceder al almacenamiento local. Verifica la conexión.',
+          heightAuto: false
+        });
+      }
     }
   }
 
@@ -137,7 +243,6 @@ async testConnection() {
     this.router.navigate(['/register']);
   }
 
-  // Abre el modal simulado de Wireshark
   async openWireshark() {
     const logs = this.networkLogger.getLogs();
     const modal = await this.modalCtrl.create({
