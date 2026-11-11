@@ -8,6 +8,7 @@
 	},
 	"packageClassList": [
 		"BluetoothLe",
+		"CapacitorSQLitePlugin",
 		"AppPlugin",
 		"CAPCameraPlugin",
 		"FilesystemPlugin",
@@ -16,6 +17,7 @@
 		"CAPNetworkPlugin",
 		"PreferencesPlugin",
 		"SplashScreenPlugin",
-		"StatusBarPlugin"
+		"StatusBarPlugin",
+		"PhotoEditorPlugin"
 	]
 }
