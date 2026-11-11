@@ -354,6 +354,45 @@ $resource = $_GET['resource'] ?? '';
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 
 /* =========================================================
+ * AUTH CON TOKEN (api_tokens)
+ * ========================================================= */
+
+function getBearerToken(): ?string
+{
+    $headers = function_exists('getallheaders') ? getallheaders() : [];
+    $authHeader = $headers['Authorization'] ?? $headers['authorization'] ?? $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+    if (preg_match('/Bearer\s+(\S+)/i', $authHeader, $matches)) {
+        return $matches[1];
+    }
+    return null;
+}
+
+function authenticateUser(PDO $db): array
+{
+    $token = getBearerToken();
+    if (!$token) {
+        respond(401, null, 'Authorization token is required (Bearer token).');
+    }
+
+    $tokenHash = hash('sha256', $token);
+    $query = $db->prepare(
+        'SELECT u.id, u.name, u.email, u.role_id, u.timezone, t.expires_at 
+         FROM api_tokens t
+         JOIN users u ON u.id = t.user_id
+         WHERE t.token_hash = ? AND t.expires_at > NOW()
+         LIMIT 1'
+    );
+    $query->execute([$tokenHash]);
+    $user = $query->fetch(PDO::FETCH_ASSOC);
+
+    if (!$user) {
+        respond(401, null, 'Invalid or expired token.');
+    }
+
+    return $user;
+}
+
+/* =========================================================
  * AUTH: login y registro
  * ========================================================= */
 
@@ -369,7 +408,16 @@ if ($action === 'login' && $method === 'POST') {
     if (!$user || !password_verify((string) $input['password'], $user['password'])) {
         respond(401, null, 'Invalid email or password.');
     }
-    respond(200, ['user' => userOutput($user)], 'Login successful.');
+
+    // Generación de token en texto plano y guardado de su hash SHA-256 en api_tokens
+    $token = bin2hex(random_bytes(32));
+    $tokenHash = hash('sha256', $token);
+    $expiresAt = (new DateTimeImmutable('+30 days'))->format('Y-m-d H:i:s');
+    
+    $tokenStmt = $db->prepare('INSERT INTO api_tokens (token_hash, user_id, expires_at) VALUES (?, ?, ?)');
+    $tokenStmt->execute([$tokenHash, (int)$user['id'], $expiresAt]);
+
+    respond(200, ['user' => userOutput($user), 'token' => $token], 'Login successful.');
 }
 
 // --- ENDPOINT DE REGISTRO (público): siempre crea rol 2 (user) ---
@@ -378,6 +426,91 @@ if ($action === 'register' && $method === 'POST') {
     $input['role_id'] = 2; // se ignora cualquier role_id enviado por el cliente
     $data = validateUser($input, true);
     respond(201, createUser($db, $data), 'User registered.');
+}
+
+/* =========================================================
+ * UPLOAD AVATAR (?action=upload_avatar)
+ * Recibe { user_id, image } donde image es un DataUrl base64.
+ * Valida tipo (jpg/png), tamaño máximo (2 MB de datos),
+ * guarda en uploads/avatars/ y actualiza users.avatar_url.
+ * Requiere token Bearer.
+ * ========================================================= */
+
+if ($action === 'upload_avatar' && $method === 'POST') {
+    $authenticatedUser = authenticateUser($db);
+
+    $input = requestBody();
+    $userId = filter_var($input['user_id'] ?? null, FILTER_VALIDATE_INT);
+    if (!$userId) respond(422, null, 'user_id is required.');
+
+    // Seguridad: el usuario solo puede subir su propio avatar
+    if ((int) $authenticatedUser['id'] !== $userId) {
+        respond(403, null, 'You can only upload your own avatar.');
+    }
+
+    $imageData = $input['image'] ?? '';
+    if (empty($imageData) || !is_string($imageData)) {
+        respond(422, null, 'image (base64 DataUrl) is required.');
+    }
+
+    // Parsear el DataUrl: data:image/jpeg;base64,/9j/4AAQ...
+    if (!preg_match('#^data:image/(jpeg|jpg|png);base64,(.+)$#i', $imageData, $matches)) {
+        respond(422, null, 'Invalid image format. Only JPEG and PNG are accepted.');
+    }
+
+    $imageType = strtolower($matches[1]) === 'jpg' ? 'jpeg' : strtolower($matches[1]);
+    $base64Content = $matches[2];
+    $decoded = base64_decode($base64Content, true);
+
+    if ($decoded === false) {
+        respond(422, null, 'Invalid base64 data.');
+    }
+
+    // Validar tamaño: máximo 2 MB de datos binarios
+    $maxBytes = 2 * 1024 * 1024;
+    if (strlen($decoded) > $maxBytes) {
+        respond(422, null, 'Image is too large. Maximum size is 2 MB.');
+    }
+
+    // Crear carpeta de uploads si no existe
+    $uploadDir = __DIR__ . '/uploads/avatars';
+    if (!is_dir($uploadDir)) {
+        mkdir($uploadDir, 0755, true);
+    }
+
+    // Generar nombre único para el archivo
+    $extension = $imageType === 'jpeg' ? 'jpg' : 'png';
+    $filename = 'avatar_' . $userId . '_' . time() . '.' . $extension;
+    $filePath = $uploadDir . '/' . $filename;
+
+    // Eliminar avatar anterior si existe en la carpeta
+    $oldFiles = glob($uploadDir . '/avatar_' . $userId . '_*');
+    if ($oldFiles) {
+        foreach ($oldFiles as $oldFile) {
+            if (is_file($oldFile)) {
+                unlink($oldFile);
+            }
+        }
+    }
+
+    // Guardar archivo
+    if (file_put_contents($filePath, $decoded) === false) {
+        respond(500, null, 'Failed to save image file.');
+    }
+
+    // URL relativa que se guardará en la BD
+    $avatarRelativeUrl = 'uploads/avatars/' . $filename;
+
+    // Actualizar la columna avatar_url en la BD
+    $query = $db->prepare('UPDATE users SET avatar_url = ? WHERE id = ?');
+    $query->execute([$avatarRelativeUrl, $userId]);
+
+    // Devolver el usuario actualizado
+    $select = $db->prepare('SELECT ' . USER_COLUMNS . ' FROM users WHERE id = ?');
+    $select->execute([$userId]);
+    $user = $select->fetch(PDO::FETCH_ASSOC);
+
+    respond(200, userOutput($user), 'Avatar uploaded successfully.');
 }
 
 /* =========================================================
@@ -621,6 +754,77 @@ if ($resource === 'habits') {
         $query = $db->prepare('UPDATE habits SET is_active = 0 WHERE id = ?');
         $query->execute([$id]);
         respond(200, null, 'Habit archived.');
+    }
+
+    respond(405, null, 'Method not allowed.');
+}
+
+/* =========================================================
+ * BLUETOOTH LOW ENERGY (BLE): METADATA (?resource=ble_devices)
+ * ========================================================= */
+if ($resource === 'ble_devices') {
+    $authenticatedUser = authenticateUser($db);
+    $userId = (int) $authenticatedUser['id'];
+
+    // --- POST: guardar metadata de dispositivo(s) BLE ---
+    if ($method === 'POST') {
+        $input = requestBody();
+        // Acepta lista { devices: [...] } o un objeto individual
+        $devices = isset($input['devices']) && is_array($input['devices']) ? $input['devices'] : [$input];
+
+        if (empty($devices)) {
+            respond(422, null, 'No BLE device metadata provided.');
+        }
+
+        $stmt = $db->prepare(
+            'INSERT INTO ble_device_logs (user_id, device_name, device_mac, rssi, scanned_at) 
+             VALUES (?, ?, ?, ?, ?)'
+        );
+
+        $inserted = [];
+        foreach ($devices as $item) {
+            $name = str($item['device_name'] ?? 'Dispositivo Desconocido');
+            $mac = strtoupper(str($item['device_mac'] ?? ''));
+            $rssi = filter_var($item['rssi'] ?? null, FILTER_VALIDATE_INT);
+            $scannedAt = !empty($item['scanned_at']) ? str($item['scanned_at']) : date('Y-m-d H:i:s');
+
+            if ($mac === '') {
+                continue; // MAC o Device ID es obligatorio
+            }
+            if ($rssi === false) {
+                $rssi = -100;
+            }
+
+            $stmt->execute([$userId, $name, $mac, $rssi, $scannedAt]);
+            $inserted[] = [
+                'id' => (int) $db->lastInsertId(),
+                'user_id' => $userId,
+                'device_name' => $name,
+                'device_mac' => $mac,
+                'rssi' => $rssi,
+                'scanned_at' => $scannedAt
+            ];
+        }
+
+        if (empty($inserted)) {
+            respond(422, null, 'No valid BLE devices could be saved (device_mac is required).');
+        }
+
+        respond(201, $inserted, 'BLE metadata saved successfully.');
+    }
+
+    // --- GET: listar últimas lecturas BLE del usuario autenticado ---
+    if ($method === 'GET') {
+        $stmt = $db->prepare(
+            'SELECT id, user_id, device_name, device_mac, rssi, scanned_at, created_at 
+             FROM ble_device_logs 
+             WHERE user_id = ? 
+             ORDER BY id DESC 
+             LIMIT 50'
+        );
+        $stmt->execute([$userId]);
+        $logs = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        respond(200, $logs);
     }
 
     respond(405, null, 'Method not allowed.');
