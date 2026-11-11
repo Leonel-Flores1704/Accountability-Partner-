@@ -14,7 +14,7 @@
   <div *ngIf="!isLoading" class="profile-container">
     <!-- SECCIÓN DE FOTO DE PERFIL Y AVATAR -->
     <div class="avatar-hero-card">
-      <div class="avatar-frame-wrapper">
+      <div class="avatar-frame-wrapper" (click)="choosePhotoSource()">
         <!-- Foto subida por el usuario -->
         <img
           *ngIf="avatarUrl"
@@ -64,7 +64,7 @@
         <button
           type="button"
           class="photo-badge-btn"
-          (click)="choosePhotoSource()"
+          (click)="choosePhotoSource(); $event.stopPropagation()"
           aria-label="Cambiar foto de perfil"
           title="Cambiar foto"
         >
@@ -82,7 +82,7 @@
 
       <!-- Botones directos de Cámara o Galería -->
       <div class="photo-shortcuts">
-        <button type="button" class="shortcut-btn" (click)="capturePhoto(2)">
+        <button type="button" class="shortcut-btn" (click)="openCamera()">
           <ion-icon name="camera-outline"></ion-icon> Tomar foto
         </button>
         <button type="button" class="shortcut-btn" (click)="openGallery()">
@@ -198,6 +198,30 @@
       </h3>
 
       <div class="actions-list">
+        <!-- Botón Escáner BLE (Nuevo) -->
+        <button type="button" class="action-row-btn" routerLink="/ble-scanner">
+          <div class="action-icon-box ble-icon">
+            <ion-icon name="bluetooth-outline"></ion-icon>
+          </div>
+          <div class="action-text-box">
+            <span class="action-title">Dispositivos BLE</span>
+            <span class="action-subtitle">Escanear y enviar metadata de dispositivos cercanos</span>
+          </div>
+          <ion-icon name="chevron-forward-outline" class="action-chevron"></ion-icon>
+        </button>
+
+        <!-- Botón Registros de Hábitos (Nuevo) -->
+        <button type="button" class="action-row-btn" routerLink="/registros">
+          <div class="action-icon-box" style="background:#ede9fe;">
+            <ion-icon name="list-outline" style="color:#7c3aed;"></ion-icon>
+          </div>
+          <div class="action-text-box">
+            <span class="action-title">Registros de Hábitos</span>
+            <span class="action-subtitle">Ver historial de habit_logs con paginación</span>
+          </div>
+          <ion-icon name="chevron-forward-outline" class="action-chevron"></ion-icon>
+        </button>
+
         <!-- Botón Orígenes de Datos (Conservado y Estilizado) -->
         <button type="button" class="action-row-btn" routerLink="/data-sources">
           <div class="action-icon-box data-source-icon">

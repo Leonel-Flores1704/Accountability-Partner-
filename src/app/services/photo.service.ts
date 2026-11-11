@@ -46,13 +46,86 @@ export class PhotoService {
   }
 
   public async selectOrTakePhoto(source: CameraSource): Promise<string> {
-    const image = await Camera.getPhoto({
-      quality: 85,
-      allowEditing: false,
-      resultType: CameraResultType.DataUrl,
-      source: source,
-    });
-    return image.dataUrl || image.webPath || '';
+    try {
+      const image = await Camera.getPhoto({
+        quality: 85,
+        allowEditing: false,
+        resultType: CameraResultType.DataUrl,
+        source: source,
+      });
+      return image.dataUrl || image.webPath || '';
+    } catch {
+      return '';
+    }
+  }
+
+  /**
+   * Flujo completo de avatar con editor nativo:
+   * 1) Captura la foto (cámara o galería) como archivo URI.
+   * 2) Abre el editor nativo (@capawesome/capacitor-photo-editor) con PhotoEditor.editPhoto({ path }).
+   * 3) Lee el archivo editado y devuelve un DataUrl (base64) listo para preview y subida.
+   *
+   * Si el usuario cancela el editor o la cámara, devuelve '' para conservar la foto anterior.
+   * Si la app corre en navegador (ionic serve), hace fallback a DataUrl sin editor.
+   */
+  public async selectAndEditPhoto(source: CameraSource): Promise<string> {
+    // --- Fallback web: sin editor nativo disponible ---
+    if (!Capacitor.isNativePlatform()) {
+      return this.selectOrTakePhoto(source);
+    }
+
+    // --- Flujo nativo (Android) ---
+    // Paso 1: Capturar foto como URI (archivo en disco)
+    let photo: Photo;
+    try {
+      photo = await Camera.getPhoto({
+        quality: 90,
+        allowEditing: false,
+        resultType: CameraResultType.Uri,
+        source: source,
+      });
+    } catch (camErr) {
+      // El usuario canceló la cámara o galería
+      return '';
+    }
+
+    const filePath = photo.path;
+    if (!filePath) {
+      return this.selectOrTakePhoto(source);
+    }
+
+    // Paso 2: Abrir el editor nativo
+    // El editor externo sobreescribe el archivo original in-place
+    try {
+      const { PhotoEditor } = await import('@capawesome/capacitor-photo-editor');
+      await PhotoEditor.editPhoto({ path: filePath });
+    } catch (editorError: any) {
+      const msg = (editorError?.message || '').toLowerCase();
+      // Si el usuario canceló el editor (botón atrás o cancelar), abortamos
+      // devolviendo '' para conservar la foto anterior intacta sin mostrar error.
+      if (
+        msg.includes('cancel') ||
+        msg.includes('user') ||
+        msg.includes('canceled') ||
+        msg.includes('cancelled')
+      ) {
+        console.log('Edición de foto cancelada por el usuario. Se conserva la foto anterior.');
+        return '';
+      }
+      console.warn('PhotoEditor falló o no está disponible en este dispositivo:', editorError);
+    }
+
+    // Paso 3: Leer el archivo resultante (editado) como base64
+    try {
+      const fileData = await Filesystem.readFile({ path: filePath });
+      const base64 = typeof fileData.data === 'string' ? fileData.data : '';
+      if (!base64) return '';
+      const mimeType = photo.format === 'png' ? 'image/png' : 'image/jpeg';
+      return `data:${mimeType};base64,${base64}`;
+    } catch (readError) {
+      console.error('Error al leer el archivo de foto editada:', readError);
+      return '';
+    }
   }
 
   // Save picture to file on device

@@ -38,4 +38,28 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Permisos de Cámara (requerido por @capacitor/camera y @capawesome/capacitor-photo-editor) -->
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <!-- Permiso de lectura de almacenamiento para galería (Android 12 y anteriores) -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+
+    <!-- Permiso de lectura de imágenes (Android 13+) -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+
+    <!-- Permisos de Bluetooth Low Energy (Android 12+ / API 31+) -->
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
+    <!-- Permisos de Bluetooth heredados (Android 11 y anteriores / API <= 30) -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+
+    <!-- Permisos de ubicación necesarios para escaneo BLE y cálculo de RSSI -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
+    <!-- Declaración de hardware requerido -->
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />
 </manifest>

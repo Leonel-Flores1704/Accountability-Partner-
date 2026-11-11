@@ -137,6 +137,20 @@ export class UserApiService {
     return this.ngZone.run(() => {});
   }
 
+  /**
+   * Sube la imagen de avatar al backend como base64.
+   * @param userId ID del usuario
+   * @param base64DataUrl DataUrl completo (data:image/jpeg;base64,...)
+   * @returns El usuario actualizado con la nueva avatar_url
+   */
+  async uploadAvatar(userId: number, base64DataUrl: string): Promise<User> {
+    const response = await this.client.post<ApiResponse<User>>(
+      '?action=upload_avatar',
+      { user_id: userId, image: base64DataUrl }
+    );
+    return this.ngZone.run(() => response.data.data);
+  }
+
   static errorMessage(error: unknown): string {
     if (axios.isAxiosError(error)) {
       const response = error as AxiosError<{ message?: string }>;

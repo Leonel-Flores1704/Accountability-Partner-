@@ -5,6 +5,7 @@ import { CameraSource } from '@capacitor/camera';
 import Swal from 'sweetalert2';
 import { UserApiService, User } from '../services/user-api.service';
 import { PhotoService } from '../services/photo.service';
+import { ApiConfigService } from '../services/api-config.service';
 
 @Component({
   selector: 'app-user-home',
@@ -17,6 +18,7 @@ export class UserHomePage implements OnInit {
   private fb = inject(FormBuilder);
   private userApi = inject(UserApiService);
   private photoService = inject(PhotoService);
+  private apiConfig = inject(ApiConfigService);
   private cdr = inject(ChangeDetectorRef);
   private ngZone = inject(NgZone);
 
@@ -24,7 +26,10 @@ export class UserHomePage implements OnInit {
   profileForm!: FormGroup;
   avatarUrl: string = '';
   
-  // Valores originales para detectar cambios
+  // DataUrl en base64 de la nueva foto recortada/rotada, pendiente de subir
+  pendingAvatarDataUrl: string = '';
+
+  // Valores originales para detectar cambios y habilitar el botón
   originalValues = {
     name: '',
     email: '',
@@ -54,6 +59,7 @@ export class UserHomePage implements OnInit {
 
   async loadUserData() {
     this.isLoading = true;
+    this.pendingAvatarDataUrl = '';
     this.cdr.detectChanges();
     try {
       const stored = localStorage.getItem('user');
@@ -77,10 +83,15 @@ export class UserHomePage implements OnInit {
         }
       }
 
-      this.ngZone.run(() => {
+      this.ngZone.run(async () => {
         if (this.currentUser) {
           const genderVal: 'Masculino' | 'Femenino' = (this.currentUser.gender as 'Masculino' | 'Femenino') || 'Masculino';
-          const photoVal = this.currentUser.avatar_url || '';
+          let photoVal = this.currentUser.avatar_url || '';
+
+          // Resolver URL relativa del backend a URL absoluta para cargar en el <img>
+          if (photoVal && !photoVal.startsWith('data:')) {
+            photoVal = await this.resolveAvatarUrl(photoVal);
+          }
 
           this.avatarUrl = photoVal;
           this.profileForm.patchValue({
@@ -118,7 +129,8 @@ export class UserHomePage implements OnInit {
       formVal.name?.trim() !== this.originalValues.name.trim() ||
       formVal.email?.trim().toLowerCase() !== this.originalValues.email.trim().toLowerCase() ||
       formVal.gender !== this.originalValues.gender ||
-      this.avatarUrl !== this.originalValues.avatar_url
+      this.avatarUrl !== this.originalValues.avatar_url ||
+      !!this.pendingAvatarDataUrl
     );
   }
 
@@ -128,50 +140,100 @@ export class UserHomePage implements OnInit {
     this.cdr.detectChanges();
   }
 
+  /**
+   * Al tocar la foto de perfil o el botón de cámara, despliega las opciones:
+   * 1. Tomar foto (Cámara)
+   * 2. Elegir de galería
+   * 3. Quitar foto (si ya existe una)
+   * 4. Cancelar
+   */
   async choosePhotoSource() {
     const result = await Swal.fire({
       title: 'Foto de perfil',
-      text: 'Selecciona cómo deseas actualizar tu foto de perfil',
+      text: 'Selecciona cómo deseas actualizar tu avatar:',
       icon: 'question',
+      html: `
+        <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 15px;">
+          <button id="swal-camera-btn" type="button" class="swal2-confirm swal2-styled" style="background-color: #053939; margin: 0; width: 100%; border-radius: 12px; font-weight: 600; padding: 12px;">
+            📷 Tomar foto (Cámara)
+          </button>
+          <button id="swal-gallery-btn" type="button" class="swal2-confirm swal2-styled" style="background-color: #1a6b6f; margin: 0; width: 100%; border-radius: 12px; font-weight: 600; padding: 12px;">
+            🖼️ Elegir de la galería
+          </button>
+          ${this.avatarUrl ? `
+          <button id="swal-delete-btn" type="button" class="swal2-deny swal2-styled" style="background-color: #dc2626; margin: 0; width: 100%; border-radius: 12px; font-weight: 600; padding: 12px;">
+            🗑️ Quitar foto
+          </button>
+          ` : ''}
+        </div>
+      `,
+      showConfirmButton: false,
       showCancelButton: true,
-      showDenyButton: !!this.avatarUrl,
-      confirmButtonText: 'Tomar foto (Cámara)',
-      confirmButtonColor: '#053939',
       cancelButtonText: 'Cancelar',
       cancelButtonColor: '#64748b',
-      denyButtonText: 'Quitar foto',
-      denyButtonColor: '#dc2626',
-      heightAuto: false
+      heightAuto: false,
+      didOpen: () => {
+        const cameraBtn = document.getElementById('swal-camera-btn');
+        const galleryBtn = document.getElementById('swal-gallery-btn');
+        const deleteBtn = document.getElementById('swal-delete-btn');
+
+        if (cameraBtn) {
+          cameraBtn.addEventListener('click', () => {
+            Swal.close({ isConfirmed: true, value: 'camera' });
+          });
+        }
+        if (galleryBtn) {
+          galleryBtn.addEventListener('click', () => {
+            Swal.close({ isConfirmed: true, value: 'gallery' });
+          });
+        }
+        if (deleteBtn) {
+          deleteBtn.addEventListener('click', () => {
+            Swal.close({ isDenied: true, value: 'delete' });
+          });
+        }
+      }
     });
 
-    if (result.isConfirmed) {
-      await this.capturePhoto(CameraSource.Camera);
-    } else if (result.isDenied) {
+    if (result.value === 'camera') {
+      await this.captureAndEditPhoto(CameraSource.Camera);
+    } else if (result.value === 'gallery') {
+      await this.captureAndEditPhoto(CameraSource.Photos);
+    } else if (result.isDenied || result.value === 'delete') {
       this.ngZone.run(() => {
         this.avatarUrl = '';
+        this.pendingAvatarDataUrl = '';
         this.profileForm.markAsDirty();
         this.cdr.detectChanges();
       });
     }
   }
 
-  async openGallery() {
-    await this.capturePhoto(CameraSource.Photos);
+  async openCamera() {
+    await this.captureAndEditPhoto(CameraSource.Camera);
   }
 
-  async capturePhoto(source: CameraSource) {
+  async openGallery() {
+    await this.captureAndEditPhoto(CameraSource.Photos);
+  }
+
+  /**
+   * Captura la foto y la pasa por el editor nativo (recortar/rotar).
+   * Si el usuario cancela el editor o la cámara, se conserva la foto anterior sin error.
+   */
+  async captureAndEditPhoto(source: CameraSource) {
     try {
-      const dataUrl = await this.photoService.selectOrTakePhoto(source);
+      const dataUrl = await this.photoService.selectAndEditPhoto(source);
       if (dataUrl) {
         this.ngZone.run(() => {
           this.avatarUrl = dataUrl;
+          this.pendingAvatarDataUrl = dataUrl;
           this.profileForm.markAsDirty();
           this.cdr.detectChanges();
         });
       }
-    } catch (error) {
-      // Usuario canceló la cámara o denegó permisos
-      console.log('Selección de foto cancelada o error:', error);
+    } catch (error: any) {
+      console.log('Selección/edición de foto finalizada:', error);
     }
   }
 
@@ -194,24 +256,64 @@ export class UserHomePage implements OnInit {
     this.cdr.detectChanges();
     const formVal = this.profileForm.value;
 
-    const payload = {
-      name: formVal.name.trim(),
-      email: formVal.email.trim().toLowerCase(),
-      gender: formVal.gender,
-      avatar_url: this.avatarUrl ? this.avatarUrl : ''
-    };
-
     try {
+      let finalAvatarUrl = this.currentUser.avatar_url || '';
+
+      // Caso 1: El usuario quitó su foto
+      if (!this.avatarUrl) {
+        finalAvatarUrl = '';
+      }
+      // Caso 2: El usuario editó una nueva foto -> Subir al backend
+      else if (this.pendingAvatarDataUrl) {
+        try {
+          const updatedWithAvatar = await this.userApi.uploadAvatar(
+            this.currentUser.id,
+            this.pendingAvatarDataUrl
+          );
+          finalAvatarUrl = updatedWithAvatar.avatar_url || '';
+        } catch (uploadError) {
+          this.ngZone.run(() => {
+            this.isSaving = false;
+            this.cdr.detectChanges();
+          });
+          Swal.fire({
+            title: 'Error al subir la foto',
+            text: 'No se pudo subir tu foto de perfil. Revisa tu conexión con el servidor e intenta nuevamente.',
+            icon: 'error',
+            confirmButtonColor: '#053939',
+            heightAuto: false
+          });
+          return;
+        }
+      }
+
+      // Guardamos los datos del usuario (nombre, email, género y avatar_url del servidor)
+      const payload: any = {
+        name: formVal.name.trim(),
+        email: formVal.email.trim().toLowerCase(),
+        gender: formVal.gender,
+        avatar_url: finalAvatarUrl
+      };
+
       const updatedUser = await this.userApi.update(this.currentUser.id, payload);
-      this.ngZone.run(() => {
+
+      this.ngZone.run(async () => {
         this.currentUser = updatedUser;
         localStorage.setItem('user', JSON.stringify(updatedUser));
+
+        // Resolver la URL completa para mostrarla en el avatar
+        let avatarFromServer = updatedUser.avatar_url || '';
+        if (avatarFromServer && !avatarFromServer.startsWith('data:')) {
+          avatarFromServer = await this.resolveAvatarUrl(avatarFromServer);
+        }
+        this.avatarUrl = avatarFromServer;
+        this.pendingAvatarDataUrl = '';
 
         this.originalValues = {
           name: updatedUser.name,
           email: updatedUser.email,
           gender: (updatedUser.gender as 'Masculino' | 'Femenino') || 'Masculino',
-          avatar_url: updatedUser.avatar_url || ''
+          avatar_url: avatarFromServer
         };
 
         this.profileForm.markAsPristine();
@@ -244,6 +346,19 @@ export class UserHomePage implements OnInit {
         this.cdr.detectChanges();
       });
     }
+  }
+
+  /**
+   * Convierte URLs relativas del backend a URLs absolutas alcanzables por el dispositivo.
+   */
+  async resolveAvatarUrl(url: string): Promise<string> {
+    if (!url) return '';
+    if (url.startsWith('data:') || url.startsWith('http://') || url.startsWith('https://')) {
+      return url;
+    }
+    const baseUrl = await this.apiConfig.getApiUrl();
+    const basePath = baseUrl.replace(/\/api\.php$/, '');
+    return `${basePath}/${url.replace(/^\//, '')}`;
   }
 
   logout() {
