@@ -1,0 +1,183 @@
+<ion-header class="ion-no-border">
+  <ion-toolbar color="primary">
+    <ion-buttons slot="start">
+      <ion-button (click)="goBack()">
+        <ion-icon slot="icon-only" name="arrow-back-outline"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+    <ion-title>Escáner BLE y Metadata</ion-title>
+    <ion-buttons slot="end">
+      <ion-button *ngIf="offlineCount > 0" (click)="syncOfflineData()" class="offline-badge-btn">
+        <ion-badge color="warning">{{ offlineCount }}</ion-badge>
+        <ion-icon slot="icon-only" name="cloud-upload-outline"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ble-content">
+  <div class="ble-container">
+
+    <!-- Tarjeta informativa del adaptador -->
+    <div class="status-card">
+      <div class="status-icon-wrapper" [class.scanning]="isScanning">
+        <ion-icon [name]="isScanning ? 'bluetooth' : 'bluetooth-outline'"></ion-icon>
+      </div>
+      <div class="status-details">
+        <h2 class="status-title">Bluetooth Low Energy</h2>
+        <p class="status-desc" *ngIf="isScanning">Escaneando balizas y dispositivos cercanos...</p>
+        <p class="status-desc" *ngIf="!isScanning">Listo para detectar dispositivos y leer RSSI</p>
+      </div>
+    </div>
+
+    <!-- Barra de acciones principales -->
+    <div class="action-buttons-grid">
+      <button
+        type="button"
+        class="action-btn scan-btn"
+        [disabled]="isScanning"
+        (click)="startScan()"
+      >
+        <ion-icon [name]="isScanning ? 'sync' : 'search-outline'" [class.spin-icon]="isScanning"></ion-icon>
+        <span>{{ isScanning ? 'Buscando...' : 'Escanear BLE' }}</span>
+      </button>
+
+      <button
+        type="button"
+        class="action-btn stop-btn"
+        [disabled]="!isScanning"
+        (click)="stopScan()"
+      >
+        <ion-icon name="stop-circle-outline"></ion-icon>
+        <span>Detener</span>
+      </button>
+    </div>
+
+    <!-- Banner si hay datos offline pendientes -->
+    <div *ngIf="offlineCount > 0" class="offline-banner" (click)="syncOfflineData()">
+      <div class="offline-info">
+        <ion-icon name="cloud-offline-outline"></ion-icon>
+        <span>Hay <strong>{{ offlineCount }}</strong> registros guardados en cola offline.</span>
+      </div>
+      <button type="button" class="sync-now-link">Sincronizar ahora</button>
+    </div>
+
+    <!-- Barra de cabecera de la lista -->
+    <div class="devices-header-row" *ngIf="devices.length > 0">
+      <div class="header-left">
+        <h3 class="section-title">Dispositivos Detectados ({{ devices.length }})</h3>
+      </div>
+      <div class="header-right">
+        <button type="button" class="select-all-btn" (click)="selectAll()">
+          {{ selectedDeviceIds.size === devices.length ? 'Deseleccionar' : 'Seleccionar todos' }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Estado vacío / Sin dispositivos -->
+    <div class="empty-state-box" *ngIf="devices.length === 0 && !isScanning">
+      <div class="empty-icon-circle">
+        <ion-icon name="radio-outline"></ion-icon>
+      </div>
+      <h4>Sin dispositivos a la vista</h4>
+      <p>Presiona el botón "Escanear BLE" teniendo el Bluetooth y la Ubicación encendidos en tu celular.</p>
+    </div>
+
+    <!-- Spinner activo mientras busca -->
+    <div class="scanning-loader-box" *ngIf="devices.length === 0 && isScanning">
+      <ion-spinner name="crescent" color="primary"></ion-spinner>
+      <p>Escaneando el entorno por ondas Bluetooth LE...</p>
+    </div>
+
+    <!-- Lista de dispositivos detectados -->
+    <div class="devices-list" *ngIf="devices.length > 0">
+      <div
+        *ngFor="let device of devices"
+        class="device-card"
+        [class.selected]="selectedDeviceIds.has(device.deviceId)"
+        [class.connected]="connectedDeviceId === device.deviceId"
+      >
+        <div class="device-card-header">
+          <!-- Checkbox de selección -->
+          <div class="checkbox-wrapper" (click)="toggleSelection(device.deviceId)">
+            <ion-icon
+              [name]="selectedDeviceIds.has(device.deviceId) ? 'checkbox' : 'square-outline'"
+              [class.checked]="selectedDeviceIds.has(device.deviceId)"
+            ></ion-icon>
+          </div>
+
+          <!-- Nombre y MAC -->
+          <div class="device-main-info" (click)="toggleSelection(device.deviceId)">
+            <h4 class="device-name">{{ device.name }}</h4>
+            <span class="device-mac">
+              <ion-icon name="hardware-chip-outline"></ion-icon> {{ device.deviceId }}
+            </span>
+          </div>
+
+          <!-- Badge de RSSI -->
+          <div class="rssi-pill" [ngClass]="getRssiStrength(device.rssi).class">
+            <ion-icon [name]="getRssiStrength(device.rssi).icon"></ion-icon>
+            <span class="rssi-val">{{ device.rssi }} dBm</span>
+          </div>
+        </div>
+
+        <div class="device-card-footer">
+          <div class="timestamp-box">
+            <ion-icon name="time-outline"></ion-icon>
+            <span>{{ device.scannedAt }}</span>
+          </div>
+
+          <!-- Botones de acción del dispositivo -->
+          <div class="card-actions">
+            <!-- Botón Conectar/Desconectar -->
+            <button
+              type="button"
+              class="connect-btn"
+              [class.active]="connectedDeviceId === device.deviceId"
+              (click)="toggleConnection(device)"
+            >
+              {{ connectedDeviceId === device.deviceId ? 'Desconectar' : 'Conectar' }}
+            </button>
+
+            <!-- Botón principal requerido: Enviar Datos -->
+            <button
+              type="button"
+              class="send-btn"
+              [disabled]="isSending"
+              (click)="sendSingleDevice(device)"
+              title="Enviar metadata al backend PHP"
+            >
+              <ion-icon name="send-outline"></ion-icon>
+              <span>Enviar datos</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Botones de envío masivo flotantes / inferiores -->
+    <div class="bulk-actions-wrapper" *ngIf="devices.length > 0">
+      <button
+        *ngIf="selectedDeviceIds.size > 0"
+        type="button"
+        class="bulk-send-btn selected-btn"
+        [disabled]="isSending"
+        (click)="sendSelectedDevices()"
+      >
+        <ion-icon name="cloud-upload-outline"></ion-icon>
+        <span>Enviar seleccionados ({{ selectedDeviceIds.size }})</span>
+      </button>
+
+      <button
+        type="button"
+        class="bulk-send-btn all-btn"
+        [disabled]="isSending"
+        (click)="sendAllDevices()"
+      >
+        <ion-icon name="paper-plane-outline"></ion-icon>
+        <span>Enviar todos ({{ devices.length }})</span>
+      </button>
+    </div>
+
+  </div>
+</ion-content>
