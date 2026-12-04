@@ -69,6 +69,19 @@ export interface ApiResponse<T> {
   message?: string;
 }
 
+export interface HabitSyncSession {
+  apiUrl: string;
+  userId: number;
+  token: string;
+}
+
+export interface HabitChange {
+  action: 'complete' | 'undo' | 'progress';
+  habitId: number;
+  date: string;
+  progressTime?: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class HabitApiService {
   private apiConfig = inject(ApiConfigService);
@@ -81,9 +94,11 @@ export class HabitApiService {
 
   constructor() {
     this.client.interceptors.request.use(async (config) => {
-      config.baseURL = await this.apiConfig.getApiUrl();
-      const token = localStorage.getItem('auth_token');
-      if (token) config.headers.Authorization = `Bearer ${token}`;
+      if (!config.baseURL) {
+        config.baseURL = await this.apiConfig.getApiUrl();
+        const token = localStorage.getItem('auth_token');
+        if (token) config.headers.Authorization = `Bearer ${token}`;
+      }
       return config;
     });
 
@@ -135,17 +150,19 @@ export class HabitApiService {
   }
 
   // 1. Catálogo activo
-  async getActiveHabits(): Promise<Habit[]> {
-    const userId = this.getUserId();
-    const response = await this.client.get<ApiResponse<Habit[]>>(`?resource=habits&user_id=${userId}`);
+  async getActiveHabits(session?: HabitSyncSession): Promise<Habit[]> {
+    const userId = session?.userId ?? this.getUserId();
+    const response = await this.client.get<ApiResponse<Habit[]>>(
+      `?resource=habits&user_id=${userId}`, session && this.syncOptions(session)
+    );
     return this.ngZone.run(() => response.data.data);
   }
 
   // 2. Hábitos de HOY (Pendientes o Completados)
-  async getTodayHabits(view: 'pending' | 'completed'): Promise<TodayHabitsResponse> {
-    const userId = this.getUserId();
-    // Como el backend toma la timezone, opcionalmente se puede pasar o el backend la saca del user
-    const response = await this.client.get<ApiResponse<TodayHabitsResponse>>(`?resource=habits&user_id=${userId}&view=${view}`);
+  async getTodayHabits(view: 'pending' | 'completed', session: HabitSyncSession): Promise<TodayHabitsResponse> {
+    const response = await this.client.get<ApiResponse<TodayHabitsResponse>>(
+      `?resource=habits&user_id=${session.userId}&view=${view}`, this.syncOptions(session)
+    );
     return this.ngZone.run(() => response.data.data);
   }
 
@@ -174,22 +191,20 @@ export class HabitApiService {
     return this.ngZone.run(() => {});
   }
 
-  // 7. Completar Hábito
-  async markAsCompleted(habit_id: number, progress_time?: number): Promise<void> {
-    await this.client.post('?action=complete', { habit_id, progress_time });
-    return this.ngZone.run(() => {});
+  async sendHabitChange(change: HabitChange, session: HabitSyncSession): Promise<void> {
+    const response = await this.client.post<ApiResponse<{ habit_id: number; date: string }>>('?action=sync_habit_log', {
+      operation: change.action,
+      habit_id: change.habitId,
+      date: change.date,
+      progress_time: change.progressTime,
+    }, this.syncOptions(session));
+    if (response.data?.data?.date !== change.date || response.data.data.habit_id !== change.habitId) {
+      throw new Error('El servidor no confirmó el registro del hábito.');
+    }
   }
 
-  // 8. Deshacer completado
-  async undoCompletion(habit_id: number): Promise<void> {
-    await this.client.post('?action=undo', { habit_id });
-    return this.ngZone.run(() => {});
-  }
-
-  // 9. Guardar progreso de timer (cada ~10s)
-  async saveTimerProgress(habit_id: number, progress_time: number): Promise<void> {
-    await this.client.post('?action=progress', { habit_id, progress_time });
-    return this.ngZone.run(() => {});
+  private syncOptions({ apiUrl, token }: HabitSyncSession) {
+    return { baseURL: apiUrl, timeout: 7000, headers: { Authorization: `Bearer ${token}` } };
   }
 
   // 10. Estadísticas

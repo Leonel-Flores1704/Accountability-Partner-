@@ -343,7 +343,17 @@ function percent(int $completed, int $scheduled): float
  * ========================================================= */
 
 try {
-    $db = new PDO('mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4', DB_USER, DB_PASSWORD, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+    $host = getenv('DB_HOST') ?: DB_HOST;
+    $port = getenv('DB_PORT') ?: '3306';
+    $database = getenv('DB_NAME') ?: DB_NAME;
+    $user = getenv('DB_USER') ?: DB_USER;
+    $password = getenv('DB_PASSWORD');
+    $db = new PDO(
+        "mysql:host=$host;port=$port;dbname=$database;charset=utf8mb4",
+        $user,
+        $password === false ? DB_PASSWORD : $password,
+        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+    );
 } catch (PDOException) {
     respond(500, null, 'Database connection failed.');
 }
@@ -517,14 +527,44 @@ if ($action === 'upload_avatar' && $method === 'POST') {
  * HÁBITOS: acciones (completar, deshacer, progreso, estadísticas)
  * ========================================================= */
 
-// --- COMPLETAR hábito de hoy ---
+// Las operaciones diferidas conservan la fecha registrada en el dispositivo.
+$syncChange = null;
+$syncUser = null;
+if ($action === 'sync_habit_log' && $method === 'POST') {
+    $syncUser = authenticateUser($db);
+    $syncChange = requestBody();
+    $action = $syncChange['operation'] ?? null;
+    if (!in_array($action, ['complete', 'undo', 'progress'], true)) {
+        respond(422, null, 'Invalid habit log operation.');
+    }
+}
+
+function habitLogDate(PDO $db, array $habit, ?array $syncChange, ?array $syncUser): string
+{
+    if ($syncUser === null) {
+        return todayString(getUserTimezone($db, (int) $habit['user_id']));
+    }
+
+    if ((int) $habit['user_id'] !== (int) $syncUser['id']) {
+        respond(403, null, 'You can only update your own habits.');
+    }
+
+    $today = todayString(getUserTimezone($db, (int) $syncUser['id']));
+    $date = validDate($syncChange['date'] ?? null);
+    if ($date === null || $date > $today) {
+        respond(422, null, 'The habit log date is invalid or in the future.');
+    }
+    return $date;
+}
+
+// --- COMPLETAR hábito ---
 if ($action === 'complete' && $method === 'POST') {
-    $input = requestBody();
+    $input = $syncChange ?? requestBody();
     $habitId = filter_var($input['habit_id'] ?? null, FILTER_VALIDATE_INT);
     if (!$habitId) respond(422, null, 'habit_id is required.');
 
     $habit = findHabit($db, $habitId);
-    $today = todayString(getUserTimezone($db, $habit['user_id']));
+    $date = habitLogDate($db, $habit, $syncChange, $syncUser);
 
     // CHECK: 0 segundos. TIMER: lo enviado, o la meta completa si no se envía.
     $progress = 0;
@@ -538,31 +578,32 @@ if ($action === 'complete' && $method === 'POST') {
     $query = $db->prepare(
         "INSERT INTO habit_logs (habit_id, `date`, status, progress_time, completed_at)
          VALUES (?, ?, 'COMPLETED', ?, NOW())
-         ON DUPLICATE KEY UPDATE status = 'COMPLETED', progress_time = VALUES(progress_time), completed_at = NOW()"
+         ON DUPLICATE KEY UPDATE completed_at = IF(status = 'COMPLETED', COALESCE(completed_at, NOW()), NOW()),
+             status = 'COMPLETED', progress_time = VALUES(progress_time)"
     );
-    $query->execute([$habitId, $today, $progress]);
+    $query->execute([$habitId, $date, $progress]);
 
-    respond(200, ['habit_id' => $habitId, 'date' => $today, 'status' => 'COMPLETED', 'progress_time' => $progress], 'Habit completed.');
+    respond(200, ['habit_id' => $habitId, 'date' => $date, 'status' => 'COMPLETED', 'progress_time' => $progress], 'Habit completed.');
 }
 
 // --- DESHACER (regresa a Pendientes) ---
 if ($action === 'undo' && $method === 'POST') {
-    $input = requestBody();
+    $input = $syncChange ?? requestBody();
     $habitId = filter_var($input['habit_id'] ?? null, FILTER_VALIDATE_INT);
     if (!$habitId) respond(422, null, 'habit_id is required.');
 
     $habit = findHabit($db, $habitId);
-    $today = todayString(getUserTimezone($db, $habit['user_id']));
+    $date = habitLogDate($db, $habit, $syncChange, $syncUser);
 
     $query = $db->prepare("UPDATE habit_logs SET status = 'PENDING', completed_at = NULL, progress_time = 0 WHERE habit_id = ? AND `date` = ?");
-    $query->execute([$habitId, $today]);
+    $query->execute([$habitId, $date]);
 
-    respond(200, ['habit_id' => $habitId, 'date' => $today, 'status' => 'PENDING', 'progress_time' => 0], 'Habit marked as pending.');
+    respond(200, ['habit_id' => $habitId, 'date' => $date, 'status' => 'PENDING', 'progress_time' => 0], 'Habit marked as pending.');
 }
 
 // --- GUARDAR PROGRESO DEL TIMER (sin completar) ---
 if ($action === 'progress' && $method === 'POST') {
-    $input = requestBody();
+    $input = $syncChange ?? requestBody();
     $habitId = filter_var($input['habit_id'] ?? null, FILTER_VALIDATE_INT);
     $seconds = filter_var($input['progress_time'] ?? null, FILTER_VALIDATE_INT);
     if (!$habitId) respond(422, null, 'habit_id is required.');
@@ -570,15 +611,15 @@ if ($action === 'progress' && $method === 'POST') {
 
     $habit = findHabit($db, $habitId);
     if ($habit['type'] !== 'TIMER') respond(422, null, 'Only TIMER habits have progress.');
-    $today = todayString(getUserTimezone($db, $habit['user_id']));
+    $date = habitLogDate($db, $habit, $syncChange, $syncUser);
 
     $query = $db->prepare(
         "INSERT INTO habit_logs (habit_id, `date`, status, progress_time) VALUES (?, ?, 'PENDING', ?)
          ON DUPLICATE KEY UPDATE progress_time = IF(status = 'COMPLETED', progress_time, VALUES(progress_time))"
     );
-    $query->execute([$habitId, $today, $seconds]);
+    $query->execute([$habitId, $date, $seconds]);
 
-    respond(200, ['habit_id' => $habitId, 'date' => $today, 'progress_time' => $seconds], 'Progress saved.');
+    respond(200, ['habit_id' => $habitId, 'date' => $date, 'progress_time' => $seconds], 'Progress saved.');
 }
 
 // --- ESTADÍSTICAS: rachas, heatmap y porcentaje de éxito ---

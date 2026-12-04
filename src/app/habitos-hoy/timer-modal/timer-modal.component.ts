@@ -1,7 +1,9 @@
 import { Component, Input, OnInit, OnDestroy, inject, ChangeDetectorRef, NgZone } from '@angular/core';
 import { ModalController } from '@ionic/angular';
 import { Haptics, NotificationType } from '@capacitor/haptics';
-import { HabitApiService, Habit } from '../../services/habit-api.service';
+import { Network } from '@capacitor/network';
+import { Habit } from '../../services/habit-api.service';
+import { HabitOfflineService, OfflineHabitSession } from '../../services/habit-offline.service';
 import Swal from 'sweetalert2';
 
 @Component({
@@ -12,9 +14,11 @@ import Swal from 'sweetalert2';
 })
 export class TimerModalComponent implements OnInit, OnDestroy {
   @Input() habit!: Habit & { progress_time?: number };
+  @Input() session!: OfflineHabitSession;
+  @Input() date!: string;
 
   private modalCtrl = inject(ModalController);
-  private habitApi = inject(HabitApiService);
+  private offlineHabits = inject(HabitOfflineService);
   private cdr = inject(ChangeDetectorRef);
   private ngZone = inject(NgZone);
 
@@ -137,13 +141,19 @@ export class TimerModalComponent implements OnInit, OnDestroy {
     this.cdr.detectChanges();
   }
 
-  async saveProgress() {
-    if (this.progressSeconds <= 0) return;
+  async saveProgress(): Promise<boolean> {
+    const progress = this.progressSeconds;
+    if (progress <= (this.habit.progress_time ?? 0)) return true;
     try {
-      await this.habitApi.saveTimerProgress(this.habit.id, this.progressSeconds);
-      this.habit.progress_time = this.progressSeconds;
+      await this.offlineHabits.record(this.session, {
+        action: 'progress', habitId: this.habit.id, date: this.date, progressTime: progress,
+      });
+      this.habit.progress_time = progress;
+      void this.syncProgress();
+      return true;
     } catch (e) {
-      console.warn('No se pudo guardar el progreso parcial en el servidor.', e);
+      console.warn('No se pudo guardar el progreso parcial en el dispositivo.', e);
+      return false;
     }
   }
 
@@ -152,7 +162,7 @@ export class TimerModalComponent implements OnInit, OnDestroy {
     this.triggerAlarmFeedback();
 
     try {
-      await this.habitApi.markAsCompleted(this.habit.id, this.totalSeconds);
+      await this.recordCompletion(this.totalSeconds);
       await Swal.fire({
         title: '¡Tiempo Cumplido!',
         text: `Has completado exitosamente "${this.habit.title}". ¡Excelente trabajo!`,
@@ -165,7 +175,7 @@ export class TimerModalComponent implements OnInit, OnDestroy {
     } catch (error) {
       Swal.fire({
         title: 'Error',
-        text: 'El tiempo terminó, pero hubo un error registrándolo en el servidor.',
+        text: 'El tiempo terminó, pero no se pudo guardar el avance en este dispositivo.',
         icon: 'error',
         heightAuto: false
       });
@@ -230,7 +240,7 @@ export class TimerModalComponent implements OnInit, OnDestroy {
     if (result.isConfirmed) {
       // Marcar completado
       try {
-        await this.habitApi.markAsCompleted(this.habit.id, this.progressSeconds);
+        await this.recordCompletion(this.progressSeconds);
         Swal.fire({
           toast: true,
           position: 'bottom',
@@ -251,7 +261,10 @@ export class TimerModalComponent implements OnInit, OnDestroy {
       }
     } else if (result.isDenied) {
       // Guardar progreso parcial y salir
-      await this.saveProgress();
+      if (!await this.saveProgress()) {
+        await this.showProgressError();
+        return;
+      }
       Swal.fire({
         toast: true,
         position: 'bottom',
@@ -270,9 +283,25 @@ export class TimerModalComponent implements OnInit, OnDestroy {
 
   async close() {
     this.pauseTimer();
-    if (this.progressSeconds > 0) {
-      await this.saveProgress();
+    if (!await this.saveProgress()) {
+      await this.showProgressError();
+      return;
     }
     this.modalCtrl.dismiss(null, 'cancel');
+  }
+
+  private recordCompletion(progressTime: number): Promise<void> {
+    return this.offlineHabits.record(this.session, {
+      action: 'complete', habitId: this.habit.id, date: this.date, progressTime,
+    });
+  }
+
+  private async syncProgress(): Promise<void> {
+    const status = await Network.getStatus().catch(() => ({ connected: navigator.onLine }));
+    if (status.connected) await this.offlineHabits.refresh(this.session);
+  }
+
+  private showProgressError() {
+    return Swal.fire('Error', 'No se pudo guardar el avance en este dispositivo.', 'error');
   }
 }

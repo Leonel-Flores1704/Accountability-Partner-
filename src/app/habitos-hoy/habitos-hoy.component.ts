@@ -1,9 +1,11 @@
-import { Component, OnInit, inject, ChangeDetectorRef, NgZone } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, ChangeDetectorRef, NgZone } from '@angular/core';
 import { ModalController } from '@ionic/angular';
-import { Network, ConnectionStatus } from '@capacitor/network';
+import { Network } from '@capacitor/network';
+import type { PluginListenerHandle } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import Swal from 'sweetalert2';
-import { HabitApiService, TodayHabitsResponse } from '../services/habit-api.service';
+import { TodayHabitsResponse } from '../services/habit-api.service';
+import { HabitOfflineService, OfflineHabitSession, OfflineHabitView } from '../services/habit-offline.service';
 import { TimerModalComponent } from './timer-modal/timer-modal.component';
 import { HabitFormComponent } from '../crear-habitos/habit-form/habit-form.component';
 
@@ -16,11 +18,17 @@ type ExtendedHabit = TodayHabitsResponse['habits'][0];
   styleUrls: ['./habitos-hoy.component.scss'],
   standalone: false
 })
-export class HabitosHoyComponent implements OnInit {
-  private habitApi = inject(HabitApiService);
+export class HabitosHoyComponent implements OnInit, OnDestroy {
+  private offlineHabits = inject(HabitOfflineService);
   private modalCtrl = inject(ModalController);
   private cdr = inject(ChangeDetectorRef);
   private ngZone = inject(NgZone);
+  private networkListener?: PluginListenerHandle;
+  private session?: OfflineHabitSession;
+  private loadVersion = 0;
+  private initialized = false;
+  private destroyed = false;
+  private readonly savingHabits = new Set<number>();
 
   currentSegment: HabitView = 'pending';
   
@@ -29,90 +37,90 @@ export class HabitosHoyComponent implements OnInit {
   
   isLoading = true;
   isOffline = false;
+  needsLogin = false;
+  syncError = false;
+  queuedChanges = 0;
+  cachedDay?: string;
+  canRecord = false;
 
   async ngOnInit() {
-    Network.addListener('networkStatusChange', (status: ConnectionStatus) => {
-      this.ngZone.run(() => {
-        this.isOffline = !status.connected;
-        if (this.isOffline) {
-          this.showToast('Sin conexión a internet. Mostrando datos guardados.');
-        }
-        this.cdr.detectChanges();
+    try {
+      const listener = await Network.addListener('networkStatusChange', status => {
+        if (this.destroyed) return;
+        this.ngZone.run(() => {
+          this.isOffline = !status.connected;
+          void this.loadHabits(true);
+        });
       });
-    });
+      if (this.destroyed) {
+        await listener.remove();
+        return;
+      }
+      this.networkListener = listener;
+      this.isOffline = !(await Network.getStatus()).connected;
+    } catch {
+      this.isOffline = !navigator.onLine;
+    }
 
-    const status = await Network.getStatus();
-    this.isOffline = !status.connected;
-
+    this.initialized = true;
     await this.loadHabits();
   }
 
+  ngOnDestroy() {
+    this.destroyed = true;
+    void this.networkListener?.remove();
+  }
+
   ionViewWillEnter() {
-    this.loadHabits();
+    if (this.initialized) void this.loadHabits(true);
   }
 
   async doRefresh(event: any) {
     await this.loadHabits(true);
-    this.ngZone.run(() => {
-      event.target.complete();
-      this.cdr.detectChanges();
-    });
+    await event.target.complete();
   }
 
   async loadHabits(forceRefresh = false) {
-    if (!forceRefresh) {
-      this.isLoading = true;
-      this.cdr.detectChanges();
-    }
-    
-    if (this.isOffline) {
-      this.ngZone.run(() => {
-        this.loadFromCache();
-        if (!forceRefresh) this.isLoading = false;
-        this.cdr.detectChanges();
-      });
-      return;
-    }
+    if (this.destroyed) return;
+    const version = ++this.loadVersion;
+    if (!forceRefresh) this.isLoading = true;
 
     try {
-      const [pendingRes, completedRes] = await Promise.all([
-        this.habitApi.getTodayHabits('pending'),
-        this.habitApi.getTodayHabits('completed')
-      ]);
+      const session = await this.offlineHabits.getSession();
+      if (this.destroyed || version !== this.loadVersion) return;
+      this.session = session;
+      this.needsLogin = session?.token === 'offline_session';
+      this.syncError = false;
+      this.render(session && this.offlineHabits.view(session));
 
-      this.ngZone.run(() => {
-        this.pendingHabits = this.sortHabits(pendingRes.habits || []);
-        this.completedHabits = this.sortHabits(completedRes.habits || []);
-
-        localStorage.setItem('cached_pending', JSON.stringify(this.pendingHabits));
-        localStorage.setItem('cached_completed', JSON.stringify(this.completedHabits));
-        this.isLoading = false;
-        this.cdr.detectChanges();
-      });
-      
-    } catch (error) {
-      console.error(error);
-      this.ngZone.run(() => {
-        this.loadFromCache();
-        this.showToast('No se pudo actualizar. Mostrando datos locales.');
-        this.isLoading = false;
-        this.cdr.detectChanges();
-      });
+      if (session && !this.isOffline) {
+        const result = await this.offlineHabits.refresh(session);
+        if (this.destroyed || version !== this.loadVersion) return;
+        this.needsLogin = result === 'login';
+        this.syncError = result === 'error';
+        this.render(this.offlineHabits.view(session));
+      }
+    } catch {
+      if (!this.destroyed && version === this.loadVersion) {
+        this.syncError = true;
+        this.render(undefined);
+      }
     } finally {
-      this.ngZone.run(() => {
-        if (!forceRefresh) {
-          this.isLoading = false;
-        }
+      if (!this.destroyed && version === this.loadVersion) {
+        this.isLoading = false;
         this.cdr.detectChanges();
-      });
+      }
     }
   }
 
-  loadFromCache() {
-    const p = localStorage.getItem('cached_pending');
-    const c = localStorage.getItem('cached_completed');
-    if (p) this.pendingHabits = JSON.parse(p);
-    if (c) this.completedHabits = JSON.parse(c);
+  private render(view: OfflineHabitView | undefined) {
+    this.pendingHabits = this.sortHabits(view?.day?.pending ?? []);
+    this.completedHabits = view?.day?.completed ?? [];
+    this.cachedDay = view?.day?.date;
+    this.canRecord = view?.currentDay ?? false;
+    this.queuedChanges = view?.queued ?? 0;
+    if (view?.day) this.isLoading = false;
+    this.cdr.detectChanges();
   }
 
   sortHabits(habits: ExtendedHabit[]): ExtendedHabit[] {
@@ -173,9 +181,14 @@ export class HabitosHoyComponent implements OnInit {
     if (event) {
       event.stopPropagation();
     }
+    const session = this.session;
+    const date = session && this.recordDate(session);
+    if (!session || !date) return;
+
     const modal = await this.modalCtrl.create({
       component: TimerModalComponent,
-      componentProps: { habit },
+      componentProps: { habit, session, date },
+      backdropDismiss: false,
       cssClass: 'timer-modal-class'
     });
     
@@ -214,69 +227,30 @@ export class HabitosHoyComponent implements OnInit {
       event.stopPropagation();
     }
 
-    if (this.isOffline) {
-      Swal.fire({
-        title: 'Sin conexión',
-        text: 'Necesitas internet para completar hábitos.',
-        icon: 'warning',
-        confirmButtonColor: '#053939',
-        heightAuto: false
-      });
-      return;
-    }
+    const session = this.session;
+    const date = session && this.recordDate(session);
+    if (!session || !date || this.savingHabits.has(habit.id)) return;
 
-    // Vibración suave al interactuar
+    this.savingHabits.add(habit.id);
     try {
-      Haptics.impact({ style: ImpactStyle.Light });
-    } catch (e) {
-      if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-        navigator.vibrate(40);
-      }
-    }
-
-    const isCompleting = this.currentSegment === 'pending';
-    
-    // 1. Actualización Optimista en UI
-    this.ngZone.run(() => {
-      if (isCompleting) {
-        this.pendingHabits = this.pendingHabits.filter(h => h.id !== habit.id);
-        this.completedHabits.unshift({ ...habit, status: 'COMPLETED' });
-      } else {
-        this.completedHabits = this.completedHabits.filter(h => h.id !== habit.id);
-        this.pendingHabits.unshift({ ...habit, status: 'PENDING' });
-        this.pendingHabits = this.sortHabits(this.pendingHabits);
-      }
-      this.cdr.detectChanges();
-    });
-
-    // 2. Notificación en servidor
-    try {
-      if (isCompleting) {
-        await this.habitApi.markAsCompleted(habit.id);
-      } else {
-        await this.habitApi.undoCompletion(habit.id);
-      }
-    } catch (error) {
-      // Reversión (Rollback)
-      this.ngZone.run(() => {
-        if (isCompleting) {
-          this.completedHabits = this.completedHabits.filter(h => h.id !== habit.id);
-          this.pendingHabits.push(habit);
-          this.pendingHabits = this.sortHabits(this.pendingHabits);
-        } else {
-          this.pendingHabits = this.pendingHabits.filter(h => h.id !== habit.id);
-          this.completedHabits.unshift(habit);
-        }
-        this.cdr.detectChanges();
+      await this.offlineHabits.record(session, {
+        action: this.currentSegment === 'pending' ? 'complete' : 'undo', habitId: habit.id, date,
       });
-      Swal.fire({
-        title: 'Error',
-        text: 'No se pudo guardar el cambio. Intenta de nuevo.',
-        icon: 'error',
-        confirmButtonColor: '#053939',
-        heightAuto: false
-      });
+      void Haptics.impact({ style: ImpactStyle.Light }).catch(() => navigator.vibrate?.(40));
+      await this.loadHabits(true);
+    } catch {
+      this.showToast('No se pudo guardar el cambio en este dispositivo.');
+    } finally {
+      this.savingHabits.delete(habit.id);
     }
+  }
+
+  private recordDate(session: OfflineHabitSession): string | undefined {
+    const view = this.offlineHabits.view(session);
+    if (view.currentDay) return view.day?.date;
+    void this.loadHabits(true);
+    this.showToast('Actualiza los hábitos de hoy para poder registrar cambios.');
+    return undefined;
   }
 
   private showToast(message: string) {

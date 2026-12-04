@@ -24,6 +24,15 @@
     <ion-refresher-content></ion-refresher-content>
   </ion-refresher>
 
+  <div *ngIf="!isLoading" class="ion-padding-horizontal" aria-live="polite">
+    <p *ngIf="isOffline && canRecord">Sin conexión. Los avances de hoy se guardan en este dispositivo.</p>
+    <p *ngIf="queuedChanges">Cambios pendientes de sincronizar: {{ queuedChanges }}.</p>
+    <p *ngIf="needsLogin && !isOffline">Vuelve a iniciar sesión con esta cuenta para sincronizar.</p>
+    <p *ngIf="syncError && !isOffline">No se pudo actualizar. Desliza hacia abajo para reintentar.</p>
+    <p *ngIf="!canRecord && cachedDay">Datos guardados del {{ cachedDay }}. Actualiza para registrar hábitos de hoy.</p>
+    <p *ngIf="!cachedDay">Conéctate y carga los hábitos de hoy para guardarlos en el dispositivo.</p>
+  </div>
+
   <!-- Estado de carga -->
   <div *ngIf="isLoading" class="ion-padding ion-text-center state-box">
     <ion-spinner name="crescent" color="primary"></ion-spinner>
@@ -34,7 +43,7 @@
     <!-- PESTAÑA: PENDIENTES -->
     <div *ngIf="currentSegment === 'pending'">
       <!-- Estado vacío -->
-      <div *ngIf="pendingHabits.length === 0" class="empty-state-card ion-text-center">
+      <div *ngIf="cachedDay && pendingHabits.length === 0" class="empty-state-card ion-text-center">
         <div class="empty-icon-circle">
           <ion-icon name="sparkles-outline"></ion-icon>
         </div>
