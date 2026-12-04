@@ -1,6 +1,6 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideIonicAngular } from '@ionic/angular';
+import { IonicModule } from '@ionic/angular';
 
 import { PhotoService } from './photo.service';
 
@@ -9,7 +9,8 @@ describe('PhotoService', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideZonelessChangeDetection(), provideIonicAngular()],
+      imports: [IonicModule.forRoot()],
+      providers: [provideZonelessChangeDetection()],
     });
     service = TestBed.inject(PhotoService);
   });

@@ -9,7 +9,7 @@ describe('ExploreContainerComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [ExploreContainerComponent],
+      declarations: [ExploreContainerComponent],
       providers: [provideZonelessChangeDetection()],
     }).compileComponents();
 

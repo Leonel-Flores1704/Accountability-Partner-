@@ -1,7 +1,7 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { provideIonicAngular } from '@ionic/angular';
+import { IonicModule } from '@ionic/angular';
 
 import { TabsPage } from './tabs.page';
 
@@ -11,8 +11,9 @@ describe('TabsPage', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [TabsPage],
-      providers: [provideZonelessChangeDetection(), provideIonicAngular(), provideRouter([])],
+      declarations: [TabsPage],
+      imports: [IonicModule.forRoot()],
+      providers: [provideZonelessChangeDetection(), provideRouter([])],
     }).compileComponents();
 
     fixture = TestBed.createComponent(TabsPage);
