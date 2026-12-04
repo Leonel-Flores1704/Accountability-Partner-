@@ -32,17 +32,15 @@ export class RegisterPage {
         this.credentials.password
       );
 
-      localStorage.setItem('user', JSON.stringify(register.user));
-      localStorage.setItem('auth_token', register.token || 'token-generico');
       await Swal.fire({
         icon: 'success',
         title: 'Registro exitoso',
-        text: `Hello ${register.user.name}`,
+        text: `${register.user.name}, ya puedes iniciar sesión.`,
         showConfirmButton: false,
         timer: 1500
       });
 
-      await this.router.navigate(['/user-home']);
+      await this.router.navigate(['/login'], { replaceUrl: true });
     } catch (error) {
       Swal.fire({
         icon: 'error',
