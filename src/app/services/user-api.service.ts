@@ -59,14 +59,15 @@ export class UserApiService {
 
     this.client.interceptors.response.use(
       (response) => {
+        const authRequest = this.isAuthRequest(response.config.url);
         this.ngZone.run(() => {
           this.networkLogger.addLog({
             method: response.config.method?.toUpperCase() || 'GET',
             url: `${response.config.baseURL}${response.config.url}`,
-            reqHeaders: response.config.headers,
-            reqPayload: response.config.data,
+            reqHeaders: authRequest ? undefined : response.config.headers,
+            reqPayload: authRequest ? undefined : response.config.data,
             status: response.status,
-            resData: response.data,
+            resData: authRequest ? undefined : response.data,
             isError: false,
             ipTarget: response.config.baseURL || ''
           });
@@ -74,24 +75,29 @@ export class UserApiService {
         return response;
       },
       (error) => {
+        const authRequest = this.isAuthRequest(error.config?.url);
         this.ngZone.run(() => {
           this.networkLogger.addLog({
             method: error.config?.method?.toUpperCase() || 'GET',
             url: `${error.config?.baseURL}${error.config?.url}`,
-            reqHeaders: error.config?.headers,
-            reqPayload: error.config?.data,
+            reqHeaders: authRequest ? undefined : error.config?.headers,
+            reqPayload: authRequest ? undefined : error.config?.data,
             status: error.response?.status,
             resData: error.response?.data,
             error: error.message,
             isError: true,
             ipTarget: error.config?.baseURL || ''
-          });
+          }, !authRequest);
         });
         return Promise.reject(error);
       }
     );
   }
 // el post y si conicide con el email y pass del body y se va a api.php para verficiar el metodo y la accion
+  private isAuthRequest(url?: string): boolean {
+    return url === '?action=login' || url === '?action=register';
+  }
+
   async login(email: string, password: string): Promise<LoginResult> {
     const response = await this.client.post<ApiResponse<LoginResult>>('?action=login', { email, password });
     return this.ngZone.run(() => response.data.data);
@@ -103,7 +109,7 @@ export class UserApiService {
       email,
       password,
       timezone
-    });
+    }, { timeout: 10000 });
     return this.ngZone.run(() => ({ user: response.data.data }));
   }
 

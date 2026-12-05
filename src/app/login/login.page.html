@@ -13,6 +13,10 @@
         <p>Sign in to access your guided meditations, daily practices, and personal journey</p>
       </div>
 
+      @if (registered()) {
+        <p role="status">Cuenta creada. Inicia sesión con el correo y la contraseña que registraste.</p>
+      }
+
       <!-- Este es el formulario que envia los datos a el ts -->
       <form (ngSubmit)="onLogin()">
         <div class="input-group">
@@ -50,8 +54,12 @@
           <label class="checkbox-label">
             <input type="checkbox"> Remember me
           </label>
-          <a href="#" class="forgot-link">Forgot password?</a>
+          <button type="button" class="forgot-link password-help" (click)="showPasswordHelp = !showPasswordHelp" [attr.aria-expanded]="showPasswordHelp">¿Olvidaste tu contraseña?</button>
         </div>
+
+        @if (showPasswordHelp) {
+          <p role="status">La recuperación de contraseña todavía no está disponible. Puedes crear otra cuenta con un correo distinto.</p>
+        }
 
         <button type="submit" class="submit-btn">Log In</button>
         <div class="not_account">

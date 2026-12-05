@@ -21,7 +21,7 @@ export class NetworkLoggerService {
   public logs$ = new Subject<NetworkLog[]>();
   public onError$ = new Subject<NetworkLog>(); // Para lanzar modal global
 
-  addLog(log: Omit<NetworkLog, 'id' | 'timestamp'>) {
+  addLog(log: Omit<NetworkLog, 'id' | 'timestamp'>, notifyOnError = true) {
     const newLog: NetworkLog = {
       ...log,
       id: Math.random().toString(36).substr(2, 9),
@@ -36,7 +36,7 @@ export class NetworkLoggerService {
     this.logs$.next([...this.logs]);
 
     // Si es un error, emitimos para que un componente global abra el modal
-    if (log.isError) {
+    if (log.isError && notifyOnError) {
       this.onError$.next(newLog);
     }
   }

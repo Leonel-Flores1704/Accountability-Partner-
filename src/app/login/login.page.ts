@@ -1,5 +1,7 @@
 import { Component, inject, OnInit, NgZone } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs';
 import { ModalController, NavController } from '@ionic/angular';
 import Swal from 'sweetalert2';
 import { UserApiService } from '../services/user-api.service';
@@ -45,6 +47,10 @@ export class LoginPage implements OnInit {
   private modalCtrl = inject(ModalController);
   private sqliteService = inject(SqliteService);
 
+  readonly registered = toSignal(inject(ActivatedRoute).queryParamMap.pipe(
+    map(params => params.get('registered') === '1')
+  ), { initialValue: false });
+
   connectionData: ApiConnectionData = {
     protocol: 'http',
     ip: '',
@@ -52,6 +58,7 @@ export class LoginPage implements OnInit {
   };
   
   testingConnection = false;
+  showPasswordHelp = false;
   lastLog?: NetworkLog;
 
   credentials = {

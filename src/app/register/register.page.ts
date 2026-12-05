@@ -1,6 +1,6 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import Swal from 'sweetalert2';
+import { isAxiosError } from 'axios';
 import { UserApiService } from '../services/user-api.service';
 
 @Component({
@@ -13,6 +13,9 @@ export class RegisterPage {
   private router = inject(Router);
   private userApi = inject(UserApiService);
 
+  readonly errorMessage = signal('');
+  readonly submitting = signal(false);
+
   credentials = {
     name: '',
     email: '',
@@ -20,35 +23,39 @@ export class RegisterPage {
   };
 
   async onRegister() {
-    if (!this.credentials.name || !this.credentials.email || !this.credentials.password) {
-      Swal.fire('Atención', 'Por favor, llena todos los campos', 'warning');
+    if (this.submitting()) return;
+
+    const name = this.credentials.name.trim();
+    const email = this.credentials.email.trim();
+    const { password } = this.credentials;
+    this.errorMessage.set('');
+    if (!name || !email || !password) {
+      this.errorMessage.set('Completa todos los campos.');
       return;
     }
 
+    this.submitting.set(true);
     try {
-      const register = await this.userApi.register(
-        this.credentials.name,
-        this.credentials.email,
-        this.credentials.password
-      );
-
-      await Swal.fire({
-        icon: 'success',
-        title: 'Registro exitoso',
-        text: `${register.user.name}, ya puedes iniciar sesión.`,
-        showConfirmButton: false,
-        timer: 1500
+      await this.userApi.register(name, email, password);
+      this.credentials.password = '';
+      await this.router.navigate(['/login'], {
+        replaceUrl: true,
+        queryParams: { registered: '1' },
       });
-
-      await this.router.navigate(['/login'], { replaceUrl: true });
     } catch (error) {
-      Swal.fire({
-        icon: 'error',
-        title: 'Registration failed',
-        text: UserApiService.errorMessage(error),
-        background: '#1f2937',
-        color: '#fff'
-      });
+      const status = isAxiosError(error) ? error.response?.status : undefined;
+      switch (status) {
+        case 409:
+          this.errorMessage.set('Ese correo ya está registrado. Usa otro correo o vuelve a iniciar sesión.');
+          break;
+        case 422:
+          this.errorMessage.set('Verifica el nombre, el correo y que la contraseña tenga al menos 8 caracteres.');
+          break;
+        default:
+          this.errorMessage.set('No se pudo completar el registro. Revisa la conexión con el servidor e inténtalo de nuevo.');
+      }
+    } finally {
+      this.submitting.set(false);
     }
   }
 }

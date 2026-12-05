@@ -32,6 +32,18 @@
   color: #ffffff;
   box-shadow: 0 8px 32px 0 rgba(117, 238, 210, 0.3);
 
+  .register-error {
+    color: #ffd7d7;
+    margin: 0 0 16px;
+  }
+
+  .register-login {
+    color: #e4fcf9;
+    display: block;
+    margin-top: 16px;
+    text-align: center;
+  }
+
   .icon-container {
     text-align: center;
     margin-bottom: 20px;

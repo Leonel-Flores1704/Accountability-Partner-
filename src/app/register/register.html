@@ -9,31 +9,37 @@
 
       <!-- Heading -->
       <div class="title-container">
-        <h1>Create your account</h1>
-        <p>Register to access your guided meditations, daily practices, and personal journey</p>
+        <h1>Crea tu cuenta</h1>
+        <p>Regístrate para empezar a guardar tus hábitos.</p>
       </div>
 
       <!-- Sign-in form -->
       <form (ngSubmit)="onRegister()">
         
         <div class="input-group">
-          <label for="nameInput">Name</label>
-          <input id="nameInput" type="text" [(ngModel)]="credentials.name" name="name" placeholder="Enter your name">
+          <label for="nameInput">Nombre</label>
+          <input id="nameInput" type="text" [(ngModel)]="credentials.name" name="name" autocomplete="name">
         </div>
 
         <div class="input-group">
-          <label for="emailInput">Email</label>
-          <input id="emailInput" type="email" [(ngModel)]="credentials.email" name="email" placeholder="Enter your email">
+          <label for="emailInput">Correo electrónico</label>
+          <input id="emailInput" type="email" [(ngModel)]="credentials.email" name="email" autocomplete="email">
         </div>
 
         <!-- Password input -->
         <div class="input-group">
-          <label for="passwordInput">Password</label>
-          <input id="passwordInput" type="password" [(ngModel)]="credentials.password" name="password" placeholder="••••••••">
+          <label for="passwordInput">Contraseña</label>
+          <input id="passwordInput" type="password" [(ngModel)]="credentials.password" name="password" autocomplete="new-password">
         </div>
 
-        <button type="submit" class="submit-btn">Sign up</button>
+        @if (errorMessage()) {
+          <p class="register-error" role="alert">{{ errorMessage() }}</p>
+        }
+        <button type="submit" class="submit-btn" [disabled]="submitting()">
+          {{ submitting() ? 'Creando cuenta…' : 'Crear cuenta' }}
+        </button>
       </form>
+      <a class="register-login" routerLink="/login" [replaceUrl]="true">Volver a iniciar sesión</a>
     </div>
   </div>
 </ion-content>
